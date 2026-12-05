@@ -1,0 +1,20 @@
+{
+  "name": "evermore",
+  "version": "1.0.0",
+  "description": "Retro top-down Action RPG inspired by Secret of Evermore, built with Phaser JS",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "dev": "vite",
+    "build": "tsc && vite build",
+    "preview": "vite preview",
+    "typecheck": "tsc --noEmit"
+  },
+  "dependencies": {
+    "phaser": "^4.2.1"
+  },
+  "devDependencies": {
+    "typescript": "^7.0.2",
+    "vite": "^8.4.1"
+  }
+}

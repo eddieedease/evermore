@@ -1,0 +1,109 @@
+import Phaser from 'phaser';
+import { generateAllTextures } from '../assets/pixelArt';
+import { generateBossAndWeaponTextures } from '../assets/bossArt';
+
+export class BootScene extends Phaser.Scene {
+  constructor() {
+    super({ key: 'BootScene' });
+  }
+
+  public create(): void {
+    generateAllTextures(this);
+    generateBossAndWeaponTextures(this);
+    this.createAnimations();
+
+    this.scene.start('MenuScene');
+  }
+
+  private createAnimations(): void {
+    // Water shimmer
+    this.anims.create({
+      key: 'water-shimmer',
+      frames: this.anims.generateFrameNumbers('tile-water', {
+        start: 0,
+        end: 1,
+      }),
+      frameRate: 2.2,
+      repeat: -1,
+    });
+
+    // Hero walk cycles
+    const dirs = [
+      { key: 'down', start: 0, end: 1 },
+      { key: 'up', start: 2, end: 3 },
+      { key: 'left', start: 4, end: 5 },
+      { key: 'right', start: 6, end: 7 },
+    ];
+
+    for (const d of dirs) {
+      this.anims.create({
+        key: `hero-walk-${d.key}`,
+        frames: this.anims.generateFrameNumbers('hero', {
+          start: d.start,
+          end: d.end,
+        }),
+        frameRate: 7,
+        repeat: -1,
+      });
+
+      this.anims.create({
+        key: `dog-walk-${d.key}`,
+        frames: this.anims.generateFrameNumbers('dog', {
+          start: d.start,
+          end: d.end,
+        }),
+        frameRate: 9,
+        repeat: -1,
+      });
+    }
+
+    // Dog sniff/dig animation
+    this.anims.create({
+      key: 'dog-sniff',
+      frames: this.anims.generateFrameNumbers('dog', { start: 8, end: 9 }),
+      frameRate: 10,
+      repeat: -1,
+    });
+
+    // Enemies
+    this.anims.create({
+      key: 'slime-idle',
+      frames: this.anims.generateFrameNumbers('enemy-slime', {
+        start: 0,
+        end: 1,
+      }),
+      frameRate: 4,
+      repeat: -1,
+    });
+
+    this.anims.create({
+      key: 'beetle-idle',
+      frames: this.anims.generateFrameNumbers('enemy-beetle', {
+        start: 0,
+        end: 1,
+      }),
+      frameRate: 7,
+      repeat: -1,
+    });
+
+    this.anims.create({
+      key: 'portal-swirl',
+      frames: this.anims.generateFrameNumbers('prop-portal', {
+        start: 0,
+        end: 1,
+      }),
+      frameRate: 5,
+      repeat: -1,
+    });
+
+    this.anims.create({
+      key: 'spiderling-walk',
+      frames: this.anims.generateFrameNumbers('enemy-spiderling', {
+        start: 0,
+        end: 1,
+      }),
+      frameRate: 10,
+      repeat: -1,
+    });
+  }
+}
