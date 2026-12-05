@@ -91,11 +91,11 @@ export class MenuScene extends Phaser.Scene {
     // Subtle dark vignette for crisp title & button contrast
     this.add.rectangle(320, 200, 640, 400, 0x090e14, 0.56);
 
-    // Animated Hero & Dog showcase standing proudly on the trail (crisp 3x scale!)
-    const heroPreview = this.add.sprite(116, 286, 'hero', 6).setScale(3);
+    // Animated Hero & Goudvis showcase standing proudly on the trail (crisp 3x scale!)
+    const heroPreview = this.add.sprite(116, 286, 'hero', 9).setScale(3);
     heroPreview.anims.play('hero-walk-right');
 
-    const dogPreview = this.add.sprite(66, 294, 'dog', 6).setScale(3);
+    const dogPreview = this.add.sprite(66, 294, 'dog', 9).setScale(3);
     dogPreview.anims.play('dog-walk-right');
 
     // Preview of a bouncy slime & beetle on the right side

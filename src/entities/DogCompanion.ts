@@ -367,9 +367,9 @@ export class DogCompanion {
     this.sprite.anims.stop();
     const idleFrameMap: Record<Direction, number> = {
       down: 0,
-      up: 2,
-      left: 4,
-      right: 6,
+      up: 3,
+      left: 6,
+      right: 9,
     };
     this.sprite.setFrame(idleFrameMap[this.facing]);
   }

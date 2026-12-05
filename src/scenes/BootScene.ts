@@ -27,40 +27,38 @@ export class BootScene extends Phaser.Scene {
       repeat: -1,
     });
 
-    // Hero walk cycles
+    // Hero & Goudvis 4-beat SNES walk cycles: [idle, stepL, idle, stepR]
     const dirs = [
-      { key: 'down', start: 0, end: 1 },
-      { key: 'up', start: 2, end: 3 },
-      { key: 'left', start: 4, end: 5 },
-      { key: 'right', start: 6, end: 7 },
+      { key: 'down', base: 0 },
+      { key: 'up', base: 3 },
+      { key: 'left', base: 6 },
+      { key: 'right', base: 9 },
     ];
 
     for (const d of dirs) {
       this.anims.create({
         key: `hero-walk-${d.key}`,
         frames: this.anims.generateFrameNumbers('hero', {
-          start: d.start,
-          end: d.end,
+          frames: [d.base, d.base + 1, d.base, d.base + 2],
         }),
-        frameRate: 7,
+        frameRate: 8.5,
         repeat: -1,
       });
 
       this.anims.create({
         key: `dog-walk-${d.key}`,
         frames: this.anims.generateFrameNumbers('dog', {
-          start: d.start,
-          end: d.end,
+          frames: [d.base, d.base + 1, d.base, d.base + 2],
         }),
-        frameRate: 9,
+        frameRate: 9.5,
         repeat: -1,
       });
     }
 
-    // Dog sniff/dig animation
+    // Goudvis sniff/paw animation
     this.anims.create({
       key: 'dog-sniff',
-      frames: this.anims.generateFrameNumbers('dog', { start: 8, end: 9 }),
+      frames: this.anims.generateFrameNumbers('dog', { start: 12, end: 13 }),
       frameRate: 10,
       repeat: -1,
     });

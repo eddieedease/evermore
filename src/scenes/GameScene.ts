@@ -408,7 +408,7 @@ export class GameScene extends Phaser.Scene {
       hx,
       hy,
       'hero',
-      this.heroFacing === 'up' ? 2 : 0,
+      this.heroFacing === 'up' ? 3 : 0,
     );
     this.hero.setCollideWorldBounds(true);
 
@@ -825,9 +825,9 @@ export class GameScene extends Phaser.Scene {
       this.hero.anims.stop();
       const idleMap: Record<Direction, number> = {
         down: 0,
-        up: 2,
-        left: 4,
-        right: 6,
+        up: 3,
+        left: 6,
+        right: 9,
       };
       this.hero.setFrame(idleMap[this.heroFacing]);
       return;

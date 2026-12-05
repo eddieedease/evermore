@@ -468,7 +468,11 @@ function generateEnvironmentTiles(scene: Phaser.Scene): void {
 
 function generateHeroSprites(scene: Phaser.Scene): void {
   // Retro SNES boy inspired by Secret of Evermore (16x20)
-  // Frames: 0-1 down, 2-3 up, 4-5 left, 6-7 right
+  // 3 frames per direction -> 4-beat walk cycle [idle, stepL, idle, stepR]:
+  //  0-2: down (idle, stepL, stepR)
+  //  3-5: up   (idle, stepL, stepR)
+  //  6-8: left (idle, stepL, stepR)
+  //  9-11: right (idle, stepL, stepR)
   const p: Palette = {
     o: '#191418', // dark outline
     h: '#6c3e24', // brown hair
@@ -480,12 +484,14 @@ function generateHeroSprites(scene: Phaser.Scene): void {
     T: '#45b298', // tunic highlight
     d: '#1f6154', // tunic shadow
     b: '#6e4729', // belt / boots
+    B: '#4e311c', // boot shadow
     p: '#3b4e6e', // pants
     w: '#f4ecd8', // scarf / collar
     k: 'rgba(0,0,0,0.28)',
   };
 
-  const down0 = [
+  // --- DOWN ---
+  const downIdle = [
     '....oooooooo....',
     '...oHHhhhhHHo...',
     '..oHHhhhhhhHHo..',
@@ -496,19 +502,20 @@ function generateHeroSprites(scene: Phaser.Scene): void {
     '....oowwwwoo....',
     '...ooTTTTTToo...',
     '..oTTttttttTTo..',
-    '..osTttttttTso..',
+    '..oTTttttttTTo..',
     '..osotbbbbtoso..',
-    '...ootddddtoo...',
+    '..oootddddtooo..',
     '....ooppppoo....',
-    '....oopoopoo....',
-    '....ooboooboo...',
-    '....oobo.oobo...',
-    '....ooo...ooo...',
+    '....ooppppoo....',
+    '....oobooBoo....',
+    '....oobo.oBo....',
+    '....ooo..ooo....',
     '....kkkkkkkk....',
     '................',
   ];
 
-  const down1 = [
+  const downStepL = [
+    '................',
     '....oooooooo....',
     '...oHHhhhhHHo...',
     '..oHHhhhhhhHHo..',
@@ -519,19 +526,42 @@ function generateHeroSprites(scene: Phaser.Scene): void {
     '....oowwwwoo....',
     '...ooTTTTTToo...',
     '..oTTttttttTTo..',
-    '..osTttttttTso..',
-    '..osotbbbbtoso..',
-    '...ootddddtoo...',
-    '....ooppppoo....',
-    '...oopo..opoo...',
-    '...oobo..oobo...',
-    '...ooo....ooo...',
-    '................',
+    '..osotbbbbttTo..',
+    '..oootddddtoso..',
+    '....ooppppooo...',
+    '....oopoopoo....',
+    '....oobooBoo....',
+    '....oobo.ooo....',
+    '....ooo.........',
     '....kkkkkkkk....',
     '................',
   ];
 
-  const up0 = [
+  const downStepR = [
+    '................',
+    '....oooooooo....',
+    '...oHHhhhhHHo...',
+    '..oHHhhhhhhHHo..',
+    '..ohhhsssshhho..',
+    '..ohhseSSeshho..',
+    '..oohsssssshoo..',
+    '...ooSssssSoo...',
+    '....oowwwwoo....',
+    '...ooTTTTTToo...',
+    '..oTTttttttTTo..',
+    '..oTttbbbbtoso..',
+    '..osotddddtooo..',
+    '...oooppppoo....',
+    '....oopoopoo....',
+    '....ooBooBoo....',
+    '....ooo..oBo....',
+    '.........ooo....',
+    '....kkkkkkkk....',
+    '................',
+  ];
+
+  // --- UP ---
+  const upIdle = [
     '....oooooooo....',
     '...oHHhhhhHHo...',
     '..oHHhhhhhhHHo..',
@@ -542,19 +572,20 @@ function generateHeroSprites(scene: Phaser.Scene): void {
     '....oowwwwoo....',
     '...ooTTTTTToo...',
     '..oTTttttttTTo..',
-    '..osTttttttTso..',
+    '..oTTttttttTTo..',
     '..osotbbbbtoso..',
-    '...ootddddtoo...',
+    '..oootddddtooo..',
     '....ooppppoo....',
-    '....oopoopoo....',
-    '....ooboooboo...',
-    '....oobo.oobo...',
-    '....ooo...ooo...',
+    '....ooppppoo....',
+    '....oobooBoo....',
+    '....oobo.oBo....',
+    '....ooo..ooo....',
     '....kkkkkkkk....',
     '................',
   ];
 
-  const up1 = [
+  const upStepL = [
+    '................',
     '....oooooooo....',
     '...oHHhhhhHHo...',
     '..oHHhhhhhhHHo..',
@@ -565,42 +596,66 @@ function generateHeroSprites(scene: Phaser.Scene): void {
     '....oowwwwoo....',
     '...ooTTTTTToo...',
     '..oTTttttttTTo..',
-    '..osTttttttTso..',
-    '..osotbbbbtoso..',
-    '...ootddddtoo...',
-    '....ooppppoo....',
-    '...oopo..opoo...',
-    '...oobo..oobo...',
-    '...ooo....ooo...',
-    '................',
-    '....kkkkkkkk....',
-    '................',
-  ];
-
-  const left0 = [
-    '....oooooooo....',
-    '...oHHhhhhhho...',
-    '..oHHhhhhhhhho..',
-    '..ossshhhhhhho..',
-    '..osesshhhhhho..',
-    '..osssshhhhhoo..',
-    '...oSssshhhoo...',
-    '....oowwwwoo....',
-    '....ooTTTTToo...',
-    '...oTTttttTTo...',
-    '...osTttttTTo...',
-    '...ootbbbbtoo...',
-    '....otddddto....',
-    '....ooppppoo....',
+    '..osotbbbbttTo..',
+    '..oootddddtoso..',
+    '....ooppppooo...',
     '....oopoopoo....',
-    '...oobo..oobo...',
-    '...ooo....ooo...',
-    '................',
+    '....oobooBoo....',
+    '....oobo.ooo....',
+    '....ooo.........',
     '....kkkkkkkk....',
     '................',
   ];
 
-  const left1 = [
+  const upStepR = [
+    '................',
+    '....oooooooo....',
+    '...oHHhhhhHHo...',
+    '..oHHhhhhhhHHo..',
+    '..ohhhhhhhhhho..',
+    '..ohhhHHHHhhho..',
+    '..oohhhhhhhhoo..',
+    '...oohhhhhhoo...',
+    '....oowwwwoo....',
+    '...ooTTTTTToo...',
+    '..oTTttttttTTo..',
+    '..oTttbbbbtoso..',
+    '..osotddddtooo..',
+    '...oooppppoo....',
+    '....oopoopoo....',
+    '....ooBooBoo....',
+    '....ooo..oBo....',
+    '.........ooo....',
+    '....kkkkkkkk....',
+    '................',
+  ];
+
+  // --- LEFT (Side Profile: legs neatly together on idle!) ---
+  const leftIdle = [
+    '....oooooooo....',
+    '...oHHhhhhhho...',
+    '..oHHhhhhhhhho..',
+    '..ossshhhhhhho..',
+    '..osesshhhhhho..',
+    '..osssshhhhhoo..',
+    '...oSssshhhoo...',
+    '....oowwwwoo....',
+    '....ooTTTTToo...',
+    '....oTTtttTTo...',
+    '....oTTtttTTo...',
+    '....otbsbbto....',
+    '....otdoodto....',
+    '.....oopppo.....',
+    '.....oopppo.....',
+    '.....oobbbo.....',
+    '....oobbbbo.....',
+    '....ooooooo.....',
+    '....kkkkkkkk....',
+    '................',
+  ];
+
+  const leftStepL = [
+    '................',
     '....oooooooo....',
     '...oHHhhhhhho...',
     '..oHHhhhhhhhho..',
@@ -611,13 +666,35 @@ function generateHeroSprites(scene: Phaser.Scene): void {
     '....oowwwwoo....',
     '....ooTTTTToo...',
     '...oTTttttTTo...',
-    '...oTTtttTsTo...',
-    '...ootbbbbtoo...',
-    '....otddddto....',
-    '....ooppppoo....',
-    '.....ooppoo.....',
-    '.....oobboo.....',
-    '.....oooooo.....',
+    '...osotbbbTTo...',
+    '....ootddddto...',
+    '....oopppppo....',
+    '...oopo..opoo...',
+    '...oobo..oBoo...',
+    '...ooo....ooo...',
+    '................',
+    '....kkkkkkkk....',
+    '................',
+  ];
+
+  const leftStepR = [
+    '................',
+    '....oooooooo....',
+    '...oHHhhhhhho...',
+    '..oHHhhhhhhhho..',
+    '..ossshhhhhhho..',
+    '..osesshhhhhho..',
+    '..osssshhhhhoo..',
+    '...oSssshhhoo...',
+    '....oowwwwoo....',
+    '....ooTTTTToo...',
+    '....oTTtttTTo...',
+    '....oTttbboso...',
+    '....otddddooo...',
+    '....oopppppo....',
+    '....oop..opoo...',
+    '...ooBo..oobo...',
+    '...ooo....ooo...',
     '................',
     '....kkkkkkkk....',
     '................',
@@ -626,13 +703,27 @@ function generateHeroSprites(scene: Phaser.Scene): void {
   const mirror = (grid: string[]): string[] =>
     grid.map((row) => row.split('').reverse().join(''));
 
-  const right0 = mirror(left0);
-  const right1 = mirror(left1);
+  const rightIdle = mirror(leftIdle);
+  const rightStepL = mirror(leftStepL);
+  const rightStepR = mirror(leftStepR);
 
   createSpriteSheetFromFrames(
     scene,
     'hero',
-    [down0, down1, up0, up1, left0, left1, right0, right1],
+    [
+      downIdle,
+      downStepL,
+      downStepR,
+      upIdle,
+      upStepL,
+      upStepR,
+      leftIdle,
+      leftStepL,
+      leftStepR,
+      rightIdle,
+      rightStepL,
+      rightStepR,
+    ],
     p,
   );
 }
@@ -640,7 +731,8 @@ function generateHeroSprites(scene: Phaser.Scene): void {
 function generateDogSprites(scene: Phaser.Scene): void {
   // Goudvis the loyal tuxedo cat companion (16x16)
   // Sleek black coat with crisp white tuxedo chest, muzzle, socks & tail tip
-  // Frames: 0-1 down, 2-3 up, 4-5 left, 6-7 right, 8-9 sniff/paw
+  // 3 frames per direction -> 4-beat trot cycle [idle, stepL, idle, stepR]:
+  //  0-2: down, 3-5: up, 6-8: left, 9-11: right, 12-13: sniff/paw
   const p: Palette = {
     o: '#0c0d12', // crisp black outline
     f: '#222633', // sleek tuxedo black coat
@@ -653,7 +745,8 @@ function generateDogSprites(scene: Phaser.Scene): void {
     k: 'rgba(0,0,0,0.28)',
   };
 
-  const down0 = [
+  // --- DOWN ---
+  const downIdle = [
     '................',
     '...oo......oo...',
     '..oFpo....opFo..',
@@ -666,13 +759,14 @@ function generateDogSprites(scene: Phaser.Scene): void {
     '...oFFwwwwFFo...',
     '...oFfwwwwfFo...',
     '....oFFwwFFo....',
-    '....owo..owo....',
-    '....ooo..ooo....',
+    '....owooowo.....',
+    '....ooo.ooo.....',
     '....kkkkkkkk....',
     '................',
   ];
 
-  const down1 = [
+  const downStepL = [
+    '................',
     '................',
     '...oo......oo...',
     '..oFpo....opFo..',
@@ -683,15 +777,34 @@ function generateDogSprites(scene: Phaser.Scene): void {
     '...oooccccooo...',
     '...ooFwwwwFoo...',
     '...oFFwwwwFFo...',
-    '...oFfwwwwfFo...',
-    '...ooFFwwFFoo...',
-    '...owo....owo...',
-    '...ooo....ooo...',
+    '....oFFwwFFo....',
+    '....owo.owoo....',
+    '....ooo..ooo....',
     '....kkkkkkkk....',
     '................',
   ];
 
-  const up0 = [
+  const downStepR = [
+    '................',
+    '................',
+    '...oo......oo...',
+    '..oFpo....opFo..',
+    '..oFFooooooFFo..',
+    '..oFdfFFFFfdFo..',
+    '..oFFeFwwFeFFo..',
+    '..oFwwFpFwwFo...',
+    '...oooccccooo...',
+    '...ooFwwwwFoo...',
+    '...oFFwwwwFFo...',
+    '....oFFwwFFo....',
+    '...oowo..owo....',
+    '...ooo...ooo....',
+    '....kkkkkkkk....',
+    '................',
+  ];
+
+  // --- UP ---
+  const upIdle = [
     '................',
     '...oo......oo...',
     '..oFFo....oFFo..',
@@ -704,13 +817,14 @@ function generateDogSprites(scene: Phaser.Scene): void {
     '...oFfdFFdfFo...',
     '....oFFooFFo....',
     '....ofoFFofo....',
-    '....owooFowo....',
-    '....ooo.owoo....',
+    '....owoFFowo....',
+    '....oooowooo....',
     '....kkkkkkkk....',
     '................',
   ];
 
-  const up1 = [
+  const upStepL = [
+    '................',
     '................',
     '...oo......oo...',
     '..oFFo....oFFo..',
@@ -720,16 +834,35 @@ function generateDogSprites(scene: Phaser.Scene): void {
     '...oooccccooo...',
     '...ooFFddFFoo...',
     '...oFFffffFFo...',
-    '...oFfdFFdfFo...',
     '....oFFooFFo....',
-    '....ofFfoofo....',
-    '...owoo..owo....',
-    '...owoo..ooo....',
+    '...ofoFfoofo....',
+    '...owowooowo....',
+    '...oooo..ooo....',
     '....kkkkkkkk....',
     '................',
   ];
 
-  const left0 = [
+  const upStepR = [
+    '................',
+    '................',
+    '...oo......oo...',
+    '..oFFo....oFFo..',
+    '..oFFooooooFFo..',
+    '..oFdfFffFfdFo..',
+    '..oFFFFffFFFFo..',
+    '...oooccccooo...',
+    '...ooFFddFFoo...',
+    '...oFFffffFFo...',
+    '....oFFooFFo....',
+    '....ofoofFfo....',
+    '....owoowowo....',
+    '....ooo..oooo...',
+    '....kkkkkkkk....',
+    '................',
+  ];
+
+  // --- LEFT (Neatly standing on idle; natural cat trot on stepL/stepR!) ---
+  const leftIdle = [
     '................',
     '............oo..',
     '...oo..oo..owwo.',
@@ -742,13 +875,13 @@ function generateDogSprites(scene: Phaser.Scene): void {
     '....oFFffffFFo..',
     '....oFwwwwwwFo..',
     '....ofo...ofo...',
-    '...owo.....owo..',
-    '...ooo.....ooo..',
+    '....owo...owo...',
+    '....ooo...ooo...',
     '...kkkkkkkkkk...',
     '................',
   ];
 
-  const left1 = [
+  const leftStepL = [
     '................',
     '...........oo...',
     '...oo..oo.owwo..',
@@ -758,6 +891,25 @@ function generateDogSprites(scene: Phaser.Scene): void {
     '.owwwFFFo.oFFo..',
     '..ooocooooofFFo.',
     '....oFFfFFfFFo..',
+    '....oFFffffFFo..',
+    '....oFwwwwwwFo..',
+    '...ofo.....ofo..',
+    '..owo.......owo.',
+    '..ooo.......ooo.',
+    '...kkkkkkkkkk...',
+    '................',
+  ];
+
+  const leftStepR = [
+    '................',
+    '................',
+    '............oo..',
+    '...oo..oo..owwo.',
+    '..oFpoFFo..oFfo.',
+    '..oFFFFFo...oFo.',
+    '.opwFeFFo..oFFo.',
+    '.owwwFFFooofFFo.',
+    '..ooocooooFFfFo.',
     '....oFFffffFFo..',
     '....oFwwwwwwFo..',
     '.....ofo.ofo....',
@@ -770,8 +922,9 @@ function generateDogSprites(scene: Phaser.Scene): void {
   const mirror = (grid: string[]): string[] =>
     grid.map((row) => row.split('').reverse().join(''));
 
-  const right0 = mirror(left0);
-  const right1 = mirror(left1);
+  const rightIdle = mirror(leftIdle);
+  const rightStepL = mirror(leftStepL);
+  const rightStepR = mirror(leftStepR);
 
   // Cute tuxedo cat sniffing & pawing the ground (upright white-tipped tail!)
   const sniff0 = [
@@ -815,7 +968,22 @@ function generateDogSprites(scene: Phaser.Scene): void {
   createSpriteSheetFromFrames(
     scene,
     'dog',
-    [down0, down1, up0, up1, left0, left1, right0, right1, sniff0, sniff1],
+    [
+      downIdle,
+      downStepL,
+      downStepR,
+      upIdle,
+      upStepL,
+      upStepR,
+      leftIdle,
+      leftStepL,
+      leftStepR,
+      rightIdle,
+      rightStepL,
+      rightStepR,
+      sniff0,
+      sniff1,
+    ],
     p,
   );
 }
