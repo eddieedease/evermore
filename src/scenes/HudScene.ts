@@ -151,7 +151,7 @@ export class HudScene extends Phaser.Scene {
       fontFamily: 'ui-monospace, monospace',
       fontSize: '10px',
       fontStyle: 'bold',
-      color: '#ffbe78',
+      color: '#edf2fa',
     });
 
     this.add.rectangle(x + 40, y + 75, 114, 7, 0x25303d).setOrigin(0);

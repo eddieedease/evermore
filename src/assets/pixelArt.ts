@@ -638,18 +638,19 @@ function generateHeroSprites(scene: Phaser.Scene): void {
 }
 
 function generateDogSprites(scene: Phaser.Scene): void {
-  // Goudvis the loyal ginger/goldfish-orange cat companion (16x16)
+  // Goudvis the loyal tuxedo cat companion (16x16)
+  // Sleek black coat with crisp white tuxedo chest, muzzle, socks & tail tip
   // Frames: 0-1 down, 2-3 up, 4-5 left, 6-7 right, 8-9 sniff/paw
   const p: Palette = {
-    o: '#1b1412', // dark outline
-    f: '#e87e2c', // bright goldfish-orange fur
-    F: '#ffa647', // orange highlight
-    d: '#b55419', // tabby stripes
-    w: '#fff2d9', // cream paws / muzzle / belly
-    p: '#f29eb4', // pink inner ears & nose
-    e: '#3ce068', // bright emerald cat eyes
-    c: '#2d78c9', // cute collar
-    k: 'rgba(0,0,0,0.26)',
+    o: '#0c0d12', // crisp black outline
+    f: '#222633', // sleek tuxedo black coat
+    F: '#394054', // subtle blue-black sheen so Goudvis pops on dark cavern floors
+    d: '#161922', // deep black shading
+    w: '#f5f7fb', // crisp tuxedo white bib, muzzle, socks & tail tip
+    p: '#f29eb4', // pink nose & inner ears
+    e: '#62eb74', // bright emerald cat eyes
+    c: '#d93848', // dapper red collar / bowtie
+    k: 'rgba(0,0,0,0.28)',
   };
 
   const down0 = [
@@ -657,13 +658,13 @@ function generateDogSprites(scene: Phaser.Scene): void {
     '...oo......oo...',
     '..oFpo....opFo..',
     '..oFFooooooFFo..',
-    '..oFdFFFFFFdFo..',
+    '..oFdfFFFFfdFo..',
     '..oFFeFwwFeFFo..',
     '..oFwwFpFwwFo...',
     '...oooccccooo...',
-    '...ooFFddFFoo...',
+    '...ooFwwwwFoo...',
     '...oFFwwwwFFo...',
-    '...oFwwwwwwFo...',
+    '...oFfwwwwfFo...',
     '....oFFwwFFo....',
     '....owo..owo....',
     '....ooo..ooo....',
@@ -676,13 +677,13 @@ function generateDogSprites(scene: Phaser.Scene): void {
     '...oo......oo...',
     '..oFpo....opFo..',
     '..oFFooooooFFo..',
-    '..oFdFFFFFFdFo..',
+    '..oFdfFFFFfdFo..',
     '..oFFeFwwFeFFo..',
     '..oFwwFpFwwFo...',
     '...oooccccooo...',
-    '...ooFFddFFoo...',
+    '...ooFwwwwFoo...',
     '...oFFwwwwFFo...',
-    '...oFwwwwwwFo...',
+    '...oFfwwwwfFo...',
     '...ooFFwwFFoo...',
     '...owo....owo...',
     '...ooo....ooo...',
@@ -695,8 +696,8 @@ function generateDogSprites(scene: Phaser.Scene): void {
     '...oo......oo...',
     '..oFFo....oFFo..',
     '..oFFooooooFFo..',
-    '..oFdFFddFFdFo..',
-    '..oFFFFddFFFFo..',
+    '..oFdfFffFfdFo..',
+    '..oFFFFffFFFFo..',
     '...oooccccooo...',
     '...ooFFddFFoo...',
     '...oFFffffFFo...',
@@ -704,7 +705,7 @@ function generateDogSprites(scene: Phaser.Scene): void {
     '....oFFooFFo....',
     '....ofoFFofo....',
     '....owooFowo....',
-    '....ooo.oooo....',
+    '....ooo.owoo....',
     '....kkkkkkkk....',
     '................',
   ];
@@ -714,8 +715,8 @@ function generateDogSprites(scene: Phaser.Scene): void {
     '...oo......oo...',
     '..oFFo....oFFo..',
     '..oFFooooooFFo..',
-    '..oFdFFddFFdFo..',
-    '..oFFFFddFFFFo..',
+    '..oFdfFffFfdFo..',
+    '..oFFFFffFFFFo..',
     '...oooccccooo...',
     '...ooFFddFFoo...',
     '...oFFffffFFo...',
@@ -723,7 +724,7 @@ function generateDogSprites(scene: Phaser.Scene): void {
     '....oFFooFFo....',
     '....ofFfoofo....',
     '...owoo..owo....',
-    '...oooo..ooo....',
+    '...owoo..ooo....',
     '....kkkkkkkk....',
     '................',
   ];
@@ -731,13 +732,13 @@ function generateDogSprites(scene: Phaser.Scene): void {
   const left0 = [
     '................',
     '............oo..',
-    '...oo..oo..oFwo.',
+    '...oo..oo..owwo.',
     '..oFpoFFo..oFfo.',
     '..oFFFFFo...oFo.',
     '.opwFeFFo...oFo.',
     '.owwwFFFo..oFFo.',
     '..ooocooooofFFo.',
-    '....oFFdFFdFFo..',
+    '....oFFfFFfFFo..',
     '....oFFffffFFo..',
     '....oFwwwwwwFo..',
     '....ofo...ofo...',
@@ -750,13 +751,13 @@ function generateDogSprites(scene: Phaser.Scene): void {
   const left1 = [
     '................',
     '...........oo...',
-    '...oo..oo.oFwo..',
+    '...oo..oo.owwo..',
     '..oFpoFFo.oFfo..',
     '..oFFFFFo..oFo..',
     '.opwFeFFo..oFo..',
     '.owwwFFFo.oFFo..',
     '..ooocooooofFFo.',
-    '....oFFdFFdFFo..',
+    '....oFFfFFfFFo..',
     '....oFFffffFFo..',
     '....oFwwwwwwFo..',
     '.....ofo.ofo....',
@@ -772,10 +773,10 @@ function generateDogSprites(scene: Phaser.Scene): void {
   const right0 = mirror(left0);
   const right1 = mirror(left1);
 
-  // Cute cat sniffing & pawing the ground (tall upright tail!)
+  // Cute tuxedo cat sniffing & pawing the ground (upright white-tipped tail!)
   const sniff0 = [
     '............oo..',
-    '...........oFwo.',
+    '...........owwo.',
     '...........oFfo.',
     '............oFo.',
     '.......ooooFFo..',
@@ -794,7 +795,7 @@ function generateDogSprites(scene: Phaser.Scene): void {
 
   const sniff1 = [
     '...........oo...',
-    '..........oFwo..',
+    '..........owwo..',
     '..........oFfo..',
     '...........oFo..',
     '.......ooooFFo..',
