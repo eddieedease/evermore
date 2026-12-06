@@ -79,11 +79,10 @@ export class MenuScene extends Phaser.Scene {
     // Subtle dark vignette for title contrast
     this.add.rectangle(320, 200, 640, 400, 0x090e14, 0.5);
 
-    // Hero & Goudvis strolling along the trail
-    const heroPreview = this.add.sprite(116, 286, 'hero', 9).setScale(3);
-    heroPreview.anims.play('hero-walk-right');
-    const dogPreview = this.add.sprite(66, 294, 'dog', 9).setScale(3);
-    dogPreview.anims.play('dog-walk-right');
+    // Hero & Goudvis on the trail
+    // Standing idle (facing right) — a walk cycle without movement looks like running in place
+    this.add.sprite(116, 286, 'hero', 9).setScale(3);
+    this.add.sprite(66, 294, 'dog', 9).setScale(3);
     const slimePreview = this.add.sprite(542, 294, 'enemy-slime', 0).setScale(3);
     slimePreview.anims.play('slime-idle');
 
