@@ -613,9 +613,15 @@ export class HudScene extends Phaser.Scene {
         this.objectiveText.setColor('#e5d483');
       }
       this.bossBarContainer.setVisible(false);
+    } else if (state.objectiveText) {
+      this.objectiveText.setText(state.objectiveText);
+      this.objectiveText.setColor(state.objectiveColor);
+      this.bossBarContainer.setVisible(false);
     } else {
-      this.objectiveText.setText('VELD 2: SPINNENBURCHT');
-      this.objectiveText.setColor('#ff8aa8');
+      this.objectiveText.setText(
+        state.portalOpen ? 'PORTAAL OPEN (midden arena!)' : 'VELD 2: SPINNENBURCHT',
+      );
+      this.objectiveText.setColor(state.portalOpen ? '#c792ff' : '#ff8aa8');
 
       if (state.boss && !state.boss.defeated) {
         this.bossBarContainer.setVisible(true);

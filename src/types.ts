@@ -6,7 +6,7 @@ export type ActiveCharacter = 'hero' | 'dog';
 
 export type DogState = 'follow' | 'sniff' | 'dig' | 'attack' | 'controlled';
 
-export type ZoneId = 'valley' | 'boss_arena';
+export type ZoneId = 'valley' | 'boss_arena' | 'shadow_crypt' | 'frost_lake';
 
 export interface Inventory {
   ash: number;
@@ -43,6 +43,9 @@ export interface HudState {
   valleyEnemiesRemaining: number;
   valleyEnemiesTotal: number;
   portalOpen: boolean;
+  /** Objective line supplied by zone controllers (fields 3 & 4). */
+  objectiveText: string | null;
+  objectiveColor: string;
   boss: BossHudInfo | null;
   activeChar: ActiveCharacter;
   dogState: DogState;

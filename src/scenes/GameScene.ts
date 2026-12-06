@@ -21,11 +21,7 @@ import {
   ARENA_BOSS_POS,
   ARENA_SNIFF_SPOTS,
 } from '../world/bossArenaData';
-import {
-  DogCompanion,
-  type CombatTarget,
-  type SniffSpot,
-} from '../entities/DogCompanion';
+import { DogCompanion, type SniffSpot } from '../entities/DogCompanion';
 import { SpiderBoss } from '../entities/SpiderBoss';
 import {
   INGREDIENT_META,
@@ -37,20 +33,9 @@ import {
   type ZoneId,
 } from '../types';
 import { retroAudio } from '../audio/retroAudio';
-
-interface EnemyEntity extends CombatTarget {
-  kind: 'slime' | 'beetle' | 'spiderling';
-  maxHp: number;
-  damage: number;
-  speed: number;
-  homeX: number;
-  homeY: number;
-  wanderTimer: number;
-  wanderVx: number;
-  wanderVy: number;
-  knockbackTimer: number;
-  temporary?: boolean;
-}
+import type { EnemyEntity, EnemyKind, ZoneController, ZoneHost } from '../zones/types';
+import { ShadowCryptZone } from '../zones/ShadowCryptZone';
+import { FrostLakeZone } from '../zones/FrostLakeZone';
 
 interface SignWorldObj {
   x: number;
@@ -58,7 +43,7 @@ interface SignWorldObj {
   def: SignDef;
 }
 
-interface CarryState {
+export interface CarryState {
   heroHp: number;
   heroMaxHp: number;
   dogHp: number;
@@ -79,6 +64,18 @@ export interface GameSceneInitData {
 
 const WEAPON_MAX_LEVEL = 3;
 const CHARGE_TIME_PER_TIER_MS = 680;
+
+const ENEMY_STATS: Record<
+  EnemyKind,
+  { tex: string; anim: string; hp: number; damage: number; speed: number; xp: number; burst: number }
+> = {
+  slime: { tex: 'enemy-slime', anim: 'slime-idle', hp: 24, damage: 9, speed: 34, xp: 18, burst: 0xc792ff },
+  beetle: { tex: 'enemy-beetle', anim: 'beetle-idle', hp: 38, damage: 14, speed: 48, xp: 28, burst: 0xff935c },
+  spiderling: { tex: 'enemy-spiderling', anim: 'spiderling-walk', hp: 20, damage: 10, speed: 56, xp: 14, burst: 0xc792ff },
+  wraith: { tex: 'enemy-wraith', anim: 'wraith-float', hp: 36, damage: 10, speed: 30, xp: 26, burst: 0x9effe8 },
+  wisp: { tex: 'enemy-wisp', anim: 'wisp-pulse', hp: 30, damage: 8, speed: 44, xp: 24, burst: 0xbfe9ff },
+  snowslime: { tex: 'enemy-snowslime', anim: 'snowslime-idle', hp: 32, damage: 10, speed: 36, xp: 20, burst: 0xe6f7ff },
+};
 
 export class GameScene extends Phaser.Scene {
   private zone: ZoneId = 'valley';
@@ -127,15 +124,20 @@ export class GameScene extends Phaser.Scene {
   private enemies: EnemyEntity[] = [];
   private signs: SignWorldObj[] = [];
 
-  // Field 1 -> Field 2 Portal
+  // Portal to the next field
   private portalOpen = false;
   private portalSprite: Phaser.GameObjects.Sprite | null = null;
   private portalX = 0;
   private portalY = 0;
+  private portalTarget: ZoneId = 'boss_arena';
 
   // Field 2 Giant Spider Boss
   private boss: SpiderBoss | null = null;
-  private bossEntryCarry: CarryState | null = null;
+  /** Stats the player entered the current field with (used for retries). */
+  private entryCarry: CarryState | null = null;
+
+  // Fields 3 & 4 are driven by self-contained zone controllers
+  private zoneCtl: ZoneController | null = null;
 
   private cursors!: Phaser.Types.Input.Keyboard.CursorKeys;
   private keys!: {
@@ -164,7 +166,9 @@ export class GameScene extends Phaser.Scene {
     this.victory = false;
     this.portalOpen = false;
     this.portalSprite = null;
+    this.portalTarget = 'boss_arena';
     this.boss = null;
+    this.zoneCtl = null;
     this.sniffSpots = [];
     this.enemies = [];
     this.signs = [];
@@ -175,7 +179,7 @@ export class GameScene extends Phaser.Scene {
     this.attackLockTimer = 0;
     this.heroInvulnTimer = 0;
     this.activeChar = 'hero';
-    this.heroFacing = this.zone === 'boss_arena' ? 'up' : 'down';
+    this.heroFacing = this.zone === 'valley' ? 'down' : 'up';
 
     if (data?.carry) {
       const c = data.carry;
@@ -188,7 +192,7 @@ export class GameScene extends Phaser.Scene {
       this.weaponXp = c.weaponXp;
       this.weaponXpToNext = c.weaponXpToNext;
       this.inventory = { ...c.inventory };
-      this.bossEntryCarry = {
+      this.entryCarry = {
         ...c,
         heroHp: c.heroMaxHp,
         dogHp: c.dogMaxHp,
@@ -204,20 +208,41 @@ export class GameScene extends Phaser.Scene {
       this.weaponXp = 0;
       this.weaponXpToNext = 35;
       this.inventory = { ash: 1, wax: 1, root: 1, water: 1 };
-      this.bossEntryCarry = null;
+      this.entryCarry = null;
     }
   }
 
   public create(): void {
-    const cols = this.zone === 'valley' ? MAP_COLS : ARENA_COLS;
-    const rows = this.zone === 'valley' ? MAP_ROWS : ARENA_ROWS;
+    if (this.zone === 'shadow_crypt') {
+      this.zoneCtl = new ShadowCryptZone(this.makeZoneHost());
+    } else if (this.zone === 'frost_lake') {
+      this.zoneCtl = new FrostLakeZone(this.makeZoneHost());
+    }
+
+    const cols = this.zoneCtl
+      ? this.zoneCtl.cols
+      : this.zone === 'valley'
+        ? MAP_COLS
+        : ARENA_COLS;
+    const rows = this.zoneCtl
+      ? this.zoneCtl.rows
+      : this.zone === 'valley'
+        ? MAP_ROWS
+        : ARENA_ROWS;
     const worldW = cols * TILE_SIZE;
     const worldH = rows * TILE_SIZE;
 
     this.physics.world.setBounds(0, 0, worldW, worldH);
     this.solids = this.physics.add.staticGroup();
+    // Only the crypt uses dynamic lighting; make sure it never leaks into other fields
+    this.lights.disable();
 
-    if (this.zone === 'valley') {
+    if (this.zoneCtl) {
+      this.heroFacing = this.zoneCtl.heroFacing;
+      this.zoneCtl.buildMap();
+      this.createSniffSpots(this.zoneCtl.sniffSpots);
+      this.createHeroAndDog(this.zoneCtl.heroSpawn, this.zoneCtl.dogSpawn);
+    } else if (this.zone === 'valley') {
       this.buildValleyMap();
       this.createSniffSpots(SNIFF_SPOTS);
       this.createHeroAndDog(HERO_SPAWN, DOG_SPAWN);
@@ -229,16 +254,17 @@ export class GameScene extends Phaser.Scene {
       this.spawnSpiderBoss();
     }
 
-    // Restore carried dog HP if coming from Field 1
-    if (this.bossEntryCarry && this.zone === 'boss_arena') {
-      this.dog.maxHp = this.bossEntryCarry.dogMaxHp;
+    // Restore carried dog HP when arriving from a previous field
+    if (this.entryCarry && this.zone !== 'valley') {
+      this.dog.maxHp = this.entryCarry.dogMaxHp;
       this.dog.hp = Math.max(
         Math.ceil(this.dog.maxHp * 0.6),
-        this.bossEntryCarry.dogHp,
+        this.entryCarry.dogHp,
       );
     }
 
     this.setupCollisions();
+    this.zoneCtl?.spawnContent();
     this.setupCamera(worldW, worldH);
     this.setupControls();
 
@@ -255,7 +281,9 @@ export class GameScene extends Phaser.Scene {
 
     this.emitHudState();
 
-    if (this.zone === 'valley') {
+    if (this.zoneCtl) {
+      this.emitMessage(this.zoneCtl.introMessage, 7000);
+    } else if (this.zone === 'valley') {
       this.emitMessage(
         'Prehistoria-Dal: Houd [Spatie] ingedrukt om je Botknots op te laden! Versla alle 6 monsters om het ruïneportaal te openen.',
         6000,
@@ -442,38 +470,31 @@ export class GameScene extends Phaser.Scene {
   private spawnEnemyAt(
     x: number,
     y: number,
-    kind: 'slime' | 'beetle' | 'spiderling',
+    kind: EnemyKind,
     temporary: boolean,
+    opts?: { ghost?: boolean; customAI?: boolean },
   ): EnemyEntity {
-    const texKey =
-      kind === 'beetle'
-        ? 'enemy-beetle'
-        : kind === 'spiderling'
-          ? 'enemy-spiderling'
-          : 'enemy-slime';
-    const animKey =
-      kind === 'beetle'
-        ? 'beetle-idle'
-        : kind === 'spiderling'
-          ? 'spiderling-walk'
-          : 'slime-idle';
+    const stats = ENEMY_STATS[kind];
 
-    const sprite = this.physics.add.sprite(x, y, texKey, 0);
+    const sprite = this.physics.add.sprite(x, y, stats.tex, 0);
     sprite.setCollideWorldBounds(true);
-    sprite.anims.play(animKey);
+    sprite.anims.play(stats.anim);
 
     const body = sprite.body as Phaser.Physics.Arcade.Body;
     body.setSize(10, 8);
-    body.setOffset(3, 4);
+    if (kind === 'wraith' || kind === 'wisp' || kind === 'snowslime') {
+      body.setOffset((sprite.width - 10) / 2, sprite.height - 12);
+    } else {
+      body.setOffset(3, 4);
+    }
 
-    const maxHp = kind === 'beetle' ? 38 : kind === 'spiderling' ? 20 : 24;
     const entity: EnemyEntity = {
       sprite,
       kind,
-      hp: maxHp,
-      maxHp,
-      damage: kind === 'beetle' ? 14 : kind === 'spiderling' ? 10 : 9,
-      speed: kind === 'beetle' ? 48 : kind === 'spiderling' ? 56 : 34,
+      hp: stats.hp,
+      maxHp: stats.hp,
+      damage: stats.damage,
+      speed: stats.speed,
       homeX: x,
       homeY: y,
       alive: true,
@@ -482,6 +503,8 @@ export class GameScene extends Phaser.Scene {
       wanderVy: 0,
       knockbackTimer: 0,
       temporary,
+      ghost: opts?.ghost,
+      customAI: opts?.customAI,
     };
 
     if (temporary) {
@@ -490,6 +513,43 @@ export class GameScene extends Phaser.Scene {
     }
 
     return entity;
+  }
+
+  /** Narrow API handed to the field 3/4 zone controllers. */
+  private makeZoneHost(): ZoneHost {
+    // eslint-disable-next-line @typescript-eslint/no-this-alias
+    const self = this;
+    return {
+      scene: this,
+      get hero() {
+        return self.hero;
+      },
+      get dog() {
+        return self.dog;
+      },
+      get solids() {
+        return self.solids;
+      },
+      activeActor: () => (this.activeChar === 'hero' ? this.hero : this.dog.sprite),
+      isHeroActive: () => this.activeChar === 'hero',
+      spawnEnemy: (x, y, kind, opts) => this.spawnEnemyAt(x, y, kind, true, opts),
+      getEnemies: () => this.enemies,
+      damageEnemy: (enemy, amount, fromX, fromY) =>
+        this.damageEnemy(enemy, amount, fromX, fromY, false, false),
+      damageHero: (amount, fromX, fromY) => this.damageHero(amount, fromX, fromY),
+      damageDog: (amount, fromX, fromY) => {
+        if (this.dog.hp <= 0) return;
+        if (this.dog.takeDamage(amount, fromX, fromY)) {
+          this.spawnFloatingText(this.dog.sprite.x, this.dog.sprite.y - 10, `-${amount}`, '#ff9e80');
+          this.emitHudState();
+        }
+      },
+      floatText: (x, y, text, color) => this.spawnFloatingText(x, y, text, color),
+      message: (text, ms) => this.emitMessage(text, ms),
+      refreshHud: () => this.emitHudState(),
+      openPortal: (x, y, target, text) => this.openPortalAt(x, y, target, text),
+      winGame: (text) => this.winGame(text),
+    };
   }
 
   private spawnSpiderBoss(): void {
@@ -508,7 +568,9 @@ export class GameScene extends Phaser.Scene {
   }
 
   private bindEnemyCollisions(enemy: EnemyEntity): void {
-    this.physics.add.collider(enemy.sprite, this.solids);
+    if (!enemy.ghost) {
+      this.physics.add.collider(enemy.sprite, this.solids);
+    }
 
     this.physics.add.overlap(this.hero, enemy.sprite, () => {
       if (!enemy.alive || this.gameOver || this.victory) return;
@@ -624,6 +686,7 @@ export class GameScene extends Phaser.Scene {
     this.updateEnemies(dt);
     this.updateSniffSpots(dt);
     this.updateBoss(dt);
+    this.zoneCtl?.update(dt);
     this.checkPortalEntry();
 
     // Depth sort hero & overlays
@@ -769,10 +832,13 @@ export class GameScene extends Phaser.Scene {
     if (this.activeChar === 'hero') {
       const speed =
         this.attackLockTimer > 0 ? 32 : this.isCharging && this.chargeHoldMs > 160 ? 48 : 88;
-      const vx = input.x * speed;
-      const vy = input.y * speed;
+      let vx = input.x * speed;
+      let vy = input.y * speed;
+      if (this.zoneCtl?.adjustHeroVelocity) {
+        ({ vx, vy } = this.zoneCtl.adjustHeroVelocity(vx, vy, dt, true));
+      }
       this.hero.setVelocity(vx, vy);
-      this.updateHeroAnim(vx, vy);
+      this.updateHeroAnim(input.x !== 0 || input.y !== 0 ? vx : 0, input.x !== 0 || input.y !== 0 ? vy : 0);
 
       this.dog.updateAI(
         dt,
@@ -809,8 +875,11 @@ export class GameScene extends Phaser.Scene {
           this.dog.sprite.y,
         );
         const followSpeed = dist > 80 ? 96 : 74;
-        const vx = Math.cos(angle) * followSpeed;
-        const vy = Math.sin(angle) * followSpeed;
+        let vx = Math.cos(angle) * followSpeed;
+        let vy = Math.sin(angle) * followSpeed;
+        if (this.zoneCtl?.adjustHeroVelocity) {
+          ({ vx, vy } = this.zoneCtl.adjustHeroVelocity(vx, vy, dt, false));
+        }
         this.hero.setVelocity(vx, vy);
         this.updateHeroAnim(vx, vy);
       } else {
@@ -925,7 +994,7 @@ export class GameScene extends Phaser.Scene {
       const hitY = this.hero.y + offset.y * 1.15;
       this.flashSlash(hitX, hitY, offset.rot, 1.5, 0xffd84d);
       this.cameras.main.shake(90, 0.004);
-      this.applyWeaponHitArea(hitX, hitY, 30, damage, 1, true);
+      this.applyWeaponHitArea(hitX, hitY, 30, damage, 1, true, true);
     } else if (tier === 2) {
       // Lv.2 Wervelslag: 360° Spinning Shockwave around the hero!
       const wave = this.add.image(this.hero.x, this.hero.y, 'fx-shockwave');
@@ -942,7 +1011,7 @@ export class GameScene extends Phaser.Scene {
         onComplete: () => wave.destroy(),
       });
       this.cameras.main.shake(130, 0.006);
-      this.applyWeaponHitArea(this.hero.x, this.hero.y, 46, damage, 2, true);
+      this.applyWeaponHitArea(this.hero.x, this.hero.y, 46, damage, 2, true, true);
     } else {
       // Lv.3 Oerknal-Sprong: Massive fiery shockwave + forward mega slam!
       const hitX = this.hero.x + offset.x * 1.1;
@@ -963,7 +1032,7 @@ export class GameScene extends Phaser.Scene {
         });
       }
       this.cameras.main.shake(180, 0.009);
-      this.applyWeaponHitArea(hitX, hitY, 58, damage, 3, true);
+      this.applyWeaponHitArea(hitX, hitY, 58, damage, 3, true, true);
     }
 
     this.emitHudState();
@@ -997,8 +1066,19 @@ export class GameScene extends Phaser.Scene {
     damage: number,
     chargeTier: number,
     fromHeroWeapon: boolean,
+    chargedRelease = false,
   ): void {
     let hitAny = false;
+
+    // Zones only see a charge tier for genuine hold-to-charge releases,
+    // not for full-stamina standard swings (which reuse tier 1 for knockback).
+    this.zoneCtl?.onAreaHit?.(
+      hitX,
+      hitY,
+      radius,
+      chargedRelease ? chargeTier : 0,
+      fromHeroWeapon ? 'weapon' : 'dog',
+    );
 
     for (const enemy of this.enemies) {
       if (!enemy.alive) continue;
@@ -1232,7 +1312,12 @@ export class GameScene extends Phaser.Scene {
       }
     }
 
-    if (this.boss && !this.boss.defeated && (!targetEnemy || this.boss.chestOpen)) {
+    const zoneTarget = this.zoneCtl?.fireballTarget?.(origin.x, origin.y) ?? null;
+
+    if (zoneTarget) {
+      targetX = zoneTarget.x;
+      targetY = zoneTarget.y;
+    } else if (this.boss && !this.boss.defeated && (!targetEnemy || this.boss.chestOpen)) {
       targetX = this.boss.heartX;
       targetY = this.boss.heartY + 14;
     } else if (targetEnemy) {
@@ -1272,6 +1357,7 @@ export class GameScene extends Phaser.Scene {
         }
 
         const blastDmg = 30 + (this.level - 1) * 5;
+        this.zoneCtl?.onAreaHit?.(targetX, targetY, 36, 2, 'fire');
         for (const e of this.enemies) {
           if (!e.alive) continue;
           const d = Phaser.Math.Distance.Between(targetX, targetY, e.sprite.x, e.sprite.y);
@@ -1340,6 +1426,7 @@ export class GameScene extends Phaser.Scene {
     fromHeroWeapon: boolean,
   ): void {
     if (!enemy.alive) return;
+    if (this.zoneCtl?.canDamageEnemy && !this.zoneCtl.canDamageEnemy(enemy)) return;
 
     enemy.hp -= amount;
     enemy.knockbackTimer = heavy ? 220 : 140;
@@ -1385,7 +1472,7 @@ export class GameScene extends Phaser.Scene {
 
     for (let i = 0; i < 6; i++) {
       const sp = this.add.image(enemy.sprite.x, enemy.sprite.y, 'fx-sparkle');
-      sp.setTint(enemy.kind === 'beetle' ? 0xff935c : 0xc792ff);
+      sp.setTint(ENEMY_STATS[enemy.kind].burst);
       sp.setDepth(enemy.sprite.y + 30);
       const a = (Math.PI * 2 * i) / 6;
       this.tweens.add({
@@ -1398,9 +1485,7 @@ export class GameScene extends Phaser.Scene {
       });
     }
 
-    const xpGain =
-      enemy.kind === 'beetle' ? 28 : enemy.kind === 'spiderling' ? 14 : 18;
-    this.grantXp(xpGain);
+    this.grantXp(ENEMY_STATS[enemy.kind].xp);
 
     if (fromHeroWeapon) {
       this.grantWeaponXp(10);
@@ -1423,7 +1508,19 @@ export class GameScene extends Phaser.Scene {
   }
 
   private openRuinsPortal(): void {
+    this.openPortalAt(
+      this.portalX,
+      this.portalY,
+      'boss_arena',
+      'PREHISTORIA-DAL VERSLAGEN! Het paarse portaal in de noordoostelijke ruïne is geopend — loop erin om veld 2 (de Spinnenburcht) te betreden!',
+    );
+  }
+
+  private openPortalAt(x: number, y: number, target: ZoneId, text: string): void {
     this.portalOpen = true;
+    this.portalTarget = target;
+    this.portalX = x;
+    this.portalY = y;
     retroAudio.portalOpen();
     this.cameras.main.shake(220, 0.005);
 
@@ -1444,14 +1541,11 @@ export class GameScene extends Phaser.Scene {
       ease: 'Back.easeOut',
     });
 
-    this.emitMessage(
-      'PREHISTORIA-DAL VERSLAGEN! Het paarse portaal in de noordoostelijke ruïne is geopend — loop erin om veld 2 (de Spinnenburcht) te betreden!',
-      7500,
-    );
+    this.emitMessage(text, 7500);
   }
 
   private checkPortalEntry(): void {
-    if (this.zone !== 'valley' || !this.portalOpen || this.transitioning) return;
+    if (!this.portalOpen || this.transitioning) return;
 
     const actor = this.activeChar === 'hero' ? this.hero : this.dog.sprite;
     const dist = Phaser.Math.Distance.Between(
@@ -1485,7 +1579,7 @@ export class GameScene extends Phaser.Scene {
       this.cameras.main.once(
         Phaser.Cameras.Scene2D.Events.FADE_OUT_COMPLETE,
         () => {
-          this.scene.restart({ zone: 'boss_arena', carry });
+          this.scene.restart({ zone: this.portalTarget, carry });
         },
       );
     }
@@ -1566,11 +1660,6 @@ export class GameScene extends Phaser.Scene {
   }
 
   private handleBossVictory(): void {
-    this.victory = true;
-    this.cancelCharge();
-    this.hero.setVelocity(0, 0);
-    this.dog.sprite.setVelocity(0, 0);
-
     // Clear remaining spiderlings
     for (const e of this.enemies) {
       if (e.alive) {
@@ -1581,10 +1670,28 @@ export class GameScene extends Phaser.Scene {
     }
 
     this.emitHudState();
-    this.emitMessage(
-      'OVERWINNING! Je hebt Pantser-Spin Thraxx verslagen samen met Goudvis! Druk op [R] om een nieuw avontuur te starten.',
-      0,
-    );
+
+    // Field 2 cleared -> a portal to Field 3 opens in the middle of the arena
+    this.time.delayedCall(1400, () => {
+      if (this.gameOver) return;
+      this.openPortalAt(
+        (ARENA_COLS / 2) * TILE_SIZE,
+        (ARENA_ROWS / 2 + 1) * TILE_SIZE,
+        'shadow_crypt',
+        'OVERWINNING! Thraxx is verslagen! Een portaal naar het donkere Schemergewelf (veld 3) is in het midden van de arena verschenen.',
+      );
+    });
+  }
+
+  private winGame(text: string): void {
+    this.victory = true;
+    this.cancelCharge();
+    this.hero.setVelocity(0, 0);
+    this.dog.sprite.setVelocity(0, 0);
+    retroAudio.victoryFanfare();
+    this.cameras.main.flash(600, 255, 236, 170);
+    this.emitHudState();
+    this.emitMessage(text, 0);
   }
 
   private grantXp(amount: number): void {
@@ -1640,9 +1747,11 @@ export class GameScene extends Phaser.Scene {
       this.hero.setVelocity(0, 0);
       this.dog.sprite.setVelocity(0, 0);
       this.emitMessage(
-        this.zone === 'boss_arena'
-          ? 'Verslagen door Thraxx... Druk op [R] om het baasgevecht opnieuw te proberen!'
-          : 'Verslagen in Prehistoria... Druk op [R] om opnieuw te beginnen!',
+        this.zoneCtl
+          ? this.zoneCtl.deathMessage
+          : this.zone === 'boss_arena'
+            ? 'Verslagen door Thraxx... Druk op [R] om het baasgevecht opnieuw te proberen!'
+            : 'Verslagen in Prehistoria... Druk op [R] om opnieuw te beginnen!',
         0,
       );
     }
@@ -1662,6 +1771,7 @@ export class GameScene extends Phaser.Scene {
         enemy.knockbackTimer = Math.max(0, enemy.knockbackTimer - dt);
         continue;
       }
+      if (enemy.customAI) continue;
 
       const distToPlayer = Phaser.Math.Distance.Between(
         enemy.sprite.x,
@@ -1764,30 +1874,28 @@ export class GameScene extends Phaser.Scene {
     });
   }
 
-  private onRestartFieldRequest(): void {
-    this.cancelCharge();
-    if (this.zone === 'boss_arena' && this.bossEntryCarry) {
+  /** Retry the current field with the stats the player entered it with. */
+  private restartCurrentField(): void {
+    if (this.zone !== 'valley' && this.entryCarry) {
       this.scene.restart({
-        zone: 'boss_arena',
-        carry: {
-          ...this.bossEntryCarry,
-          inventory: { ...this.bossEntryCarry.inventory },
-        },
+        zone: this.zone,
+        carry: { ...this.entryCarry, inventory: { ...this.entryCarry.inventory } },
       });
     } else {
       this.scene.restart({ zone: 'valley' });
     }
   }
 
+  private onRestartFieldRequest(): void {
+    this.cancelCharge();
+    this.restartCurrentField();
+  }
+
   private handleRestartKey(): void {
-    if (this.zone === 'boss_arena' && !this.victory && this.bossEntryCarry) {
-      // Retry Field 2 directly with preserved level, weapon level & full HP!
-      this.scene.restart({
-        zone: 'boss_arena',
-        carry: { ...this.bossEntryCarry, inventory: { ...this.bossEntryCarry.inventory } },
-      });
-    } else {
+    if (this.victory) {
       this.scene.restart({ zone: 'valley' });
+    } else {
+      this.restartCurrentField();
     }
   }
 
@@ -1817,6 +1925,8 @@ export class GameScene extends Phaser.Scene {
       valleyEnemiesRemaining: this.getValleyEnemiesRemaining(),
       valleyEnemiesTotal: ENEMY_SPAWNS.length,
       portalOpen: this.portalOpen,
+      objectiveText: this.zoneCtl ? this.zoneCtl.objective().text : null,
+      objectiveColor: this.zoneCtl ? this.zoneCtl.objective().color : '#e5d483',
       boss: this.boss
         ? {
             name: this.boss.name,

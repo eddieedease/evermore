@@ -1,6 +1,7 @@
 import Phaser from 'phaser';
 import { generateAllTextures } from '../assets/pixelArt';
 import { generateBossAndWeaponTextures } from '../assets/bossArt';
+import { createZoneAnimations, generateZoneTextures } from '../assets/zoneArt';
 
 export class BootScene extends Phaser.Scene {
   constructor() {
@@ -10,7 +11,9 @@ export class BootScene extends Phaser.Scene {
   public create(): void {
     generateAllTextures(this);
     generateBossAndWeaponTextures(this);
+    generateZoneTextures(this);
     this.createAnimations();
+    createZoneAnimations(this);
 
     this.scene.start('MenuScene');
   }

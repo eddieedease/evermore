@@ -1,5 +1,7 @@
 import Phaser from 'phaser';
 import { retroAudio } from '../audio/retroAudio';
+import type { ZoneId } from '../types';
+import type { CarryState, GameSceneInitData } from './GameScene';
 
 interface MenuButtonItem {
   label: string;
@@ -160,8 +162,8 @@ export class MenuScene extends Phaser.Scene {
   }
 
   private buildMenuButtons(): void {
-    const startY = 160;
-    const gap = 36;
+    const startY = 140;
+    const gap = 30;
 
     const specs: Array<{ label: string; action: () => void; tag?: 'fs' | 'audio' }> = [
       {
@@ -171,6 +173,14 @@ export class MenuScene extends Phaser.Scene {
       {
         label: 'SPINNENBURCHT — DIRECT NAAR BAAS THRAXX',
         action: () => this.startAdventure('boss_arena'),
+      },
+      {
+        label: 'SCHEMERGEWELF — VELD 3 (DUISTERNIS)',
+        action: () => this.startAdventure('shadow_crypt'),
+      },
+      {
+        label: 'VORSTMEER — VELD 4 (GLAD IJS)',
+        action: () => this.startAdventure('frost_lake'),
       },
       {
         label: this.getFullscreenLabel(),
@@ -190,7 +200,7 @@ export class MenuScene extends Phaser.Scene {
 
     specs.forEach((spec, idx) => {
       const y = startY + idx * gap;
-      const bg = this.add.rectangle(320, y, 344, 28, 0x162230, 0.92);
+      const bg = this.add.rectangle(320, y, 344, 25, 0x162230, 0.92);
       bg.setStrokeStyle(2, 0x4b647d, 0.95);
       bg.setInteractive({ useHandCursor: true });
 
@@ -326,28 +336,54 @@ export class MenuScene extends Phaser.Scene {
     this.time.delayedCall(60, () => this.refreshDynamicLabels());
   }
 
-  private startAdventure(zone: 'valley' | 'boss_arena'): void {
+  private startAdventure(zone: ZoneId): void {
     retroAudio.portalOpen();
 
-    const initData =
-      zone === 'boss_arena'
-        ? {
-            zone: 'boss_arena' as const,
-            carry: {
-              heroHp: 115,
-              heroMaxHp: 115,
-              dogHp: 70,
-              dogMaxHp: 70,
-              level: 2,
-              xp: 0,
-              xpToNext: 72,
-              weaponLevel: 2,
-              weaponXp: 25,
-              weaponXpToNext: 75,
-              inventory: { ash: 2, wax: 2, root: 2, water: 2 },
-            },
-          }
-        : { zone: 'valley' as const };
+    // Sensible "you got here legitimately" stats when jumping straight to a later field
+    const presets: Partial<Record<ZoneId, CarryState>> = {
+      boss_arena: {
+        heroHp: 115,
+        heroMaxHp: 115,
+        dogHp: 70,
+        dogMaxHp: 70,
+        level: 2,
+        xp: 0,
+        xpToNext: 72,
+        weaponLevel: 2,
+        weaponXp: 25,
+        weaponXpToNext: 75,
+        inventory: { ash: 2, wax: 2, root: 2, water: 2 },
+      },
+      shadow_crypt: {
+        heroHp: 130,
+        heroMaxHp: 130,
+        dogHp: 80,
+        dogMaxHp: 80,
+        level: 3,
+        xp: 0,
+        xpToNext: 104,
+        weaponLevel: 2,
+        weaponXp: 50,
+        weaponXpToNext: 75,
+        inventory: { ash: 1, wax: 1, root: 2, water: 2 },
+      },
+      frost_lake: {
+        heroHp: 145,
+        heroMaxHp: 145,
+        dogHp: 90,
+        dogMaxHp: 90,
+        level: 4,
+        xp: 0,
+        xpToNext: 151,
+        weaponLevel: 3,
+        weaponXp: 0,
+        weaponXpToNext: 999,
+        inventory: { ash: 2, wax: 2, root: 2, water: 2 },
+      },
+    };
+
+    const carry = presets[zone];
+    const initData: GameSceneInitData = carry ? { zone, carry } : { zone: 'valley' };
 
     this.scene.start('GameScene', initData);
     this.scene.launch('HudScene');
