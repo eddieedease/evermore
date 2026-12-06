@@ -22,6 +22,7 @@ import {
   ARENA_SNIFF_SPOTS,
 } from '../world/bossArenaData';
 import { DogCompanion, type SniffSpot } from '../entities/DogCompanion';
+import { Breadcrumbs } from '../entities/Breadcrumbs';
 import { SpiderBoss } from '../entities/SpiderBoss';
 import {
   INGREDIENT_META,
@@ -83,6 +84,11 @@ export class GameScene extends Phaser.Scene {
 
   private hero!: Phaser.Physics.Arcade.Sprite;
   private dog!: DogCompanion;
+  /** Goudvis' footsteps, followed by the hero while you control the cat. */
+  private readonly heroTrail = new Breadcrumbs();
+  private heroFollowSampleMs = 0;
+  private heroFollowSample = { x: 0, y: 0 };
+  private heroFollowStrikes = 0;
   private solids!: Phaser.Physics.Arcade.StaticGroup;
   private chargeAura!: Phaser.GameObjects.Arc;
   private weaponSprite!: Phaser.GameObjects.Image;
@@ -169,6 +175,7 @@ export class GameScene extends Phaser.Scene {
     this.portalTarget = 'boss_arena';
     this.boss = null;
     this.zoneCtl = null;
+    this.heroTrail.clear();
     this.sniffSpots = [];
     this.enemies = [];
     this.signs = [];
@@ -860,6 +867,9 @@ export class GameScene extends Phaser.Scene {
     } else {
       const speed = 102;
       this.dog.updateManual(input.x * speed, input.y * speed, dt);
+      // Cat's feet sit 3px higher than the hero's: shift so the footprints line up
+      this.heroTrail.record(this.dog.sprite.x, this.dog.sprite.y - 3);
+      this.detectHeroFollowStuck(dt);
 
       const dist = Phaser.Math.Distance.Between(
         this.hero.x,
@@ -868,11 +878,13 @@ export class GameScene extends Phaser.Scene {
         this.dog.sprite.y,
       );
       if (dist > 28) {
+        // Follow Goudvis' footsteps rather than a straight line through walls
+        const waypoint = this.heroTrail.next(this.hero.x, this.hero.y) ?? this.dog.sprite;
         const angle = Phaser.Math.Angle.Between(
           this.hero.x,
           this.hero.y,
-          this.dog.sprite.x,
-          this.dog.sprite.y,
+          waypoint.x,
+          waypoint.y,
         );
         const followSpeed = dist > 80 ? 96 : 74;
         let vx = Math.cos(angle) * followSpeed;
@@ -887,6 +899,34 @@ export class GameScene extends Phaser.Scene {
         this.updateHeroAnim(0, 0);
       }
     }
+  }
+
+  /** While the cat is controlled: if the following hero is wedged, hop it along the trail. */
+  private detectHeroFollowStuck(dt: number): void {
+    this.heroFollowSampleMs += dt;
+    if (this.heroFollowSampleMs < 300) return;
+    this.heroFollowSampleMs = 0;
+
+    const moved = Phaser.Math.Distance.Between(
+      this.hero.x,
+      this.hero.y,
+      this.heroFollowSample.x,
+      this.heroFollowSample.y,
+    );
+    this.heroFollowSample = { x: this.hero.x, y: this.hero.y };
+    const wantsToMove =
+      Phaser.Math.Distance.Between(this.hero.x, this.hero.y, this.dog.sprite.x, this.dog.sprite.y) > 40;
+
+    this.heroFollowStrikes = wantsToMove && moved < 5 ? this.heroFollowStrikes + 1 : 0;
+    if (this.heroFollowStrikes < 3) return;
+    this.heroFollowStrikes = 0;
+
+    const spot = this.heroTrail.behindLeader(3);
+    if (!spot) return;
+    this.hero.setPosition(spot.x, spot.y);
+    this.hero.setVelocity(0, 0);
+    this.heroFollowSample = { x: spot.x, y: spot.y };
+    this.spawnFloatingText(this.hero.x, this.hero.y - 14, '...', '#d8e2eb');
   }
 
   private updateHeroAnim(vx: number, vy: number): void {
@@ -919,6 +959,7 @@ export class GameScene extends Phaser.Scene {
     retroAudio.switchChar();
     this.activeChar = this.activeChar === 'hero' ? 'dog' : 'hero';
     this.dog.setControlled(this.activeChar === 'dog');
+    this.heroTrail.clear();
 
     const target = this.activeChar === 'hero' ? this.hero : this.dog.sprite;
     this.cameras.main.startFollow(target, true, 0.14, 0.14);

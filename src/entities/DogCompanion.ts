@@ -1,6 +1,7 @@
 import Phaser from 'phaser';
 import type { Direction, DogState, IngredientType } from '../types';
 import { retroAudio } from '../audio/retroAudio';
+import { Breadcrumbs } from './Breadcrumbs';
 
 export interface SniffSpot {
   id: number;
@@ -39,6 +40,15 @@ export class DogCompanion {
   private biteCooldown = 0;
   private invulnTimer = 0;
   private sniffSparkleTimer = 0;
+
+  // Path-following & anti-stuck
+  private readonly trail = new Breadcrumbs();
+  private commandedSpeed = 0;
+  private stuckSampleMs = 0;
+  private stuckSampleX = 0;
+  private stuckSampleY = 0;
+  private stuckStrikes = 0;
+  private attackSuppressMs = 0;
 
   constructor(scene: Phaser.Scene, x: number, y: number) {
     this.scene = scene;
@@ -125,6 +135,8 @@ export class DogCompanion {
   }
 
   public setControlled(controlled: boolean): void {
+    this.trail.clear();
+    this.stuckStrikes = 0;
     if (controlled) {
       this.state = 'controlled';
       this.targetSpot = null;
@@ -136,7 +148,7 @@ export class DogCompanion {
 
   public updateManual(vx: number, vy: number, dt: number): void {
     this.tickTimers(dt);
-    this.sprite.setVelocity(vx, vy);
+    this.move(vx, vy);
     this.updateAnimationFromVelocity(vx, vy);
     this.syncOverlay();
   }
@@ -154,16 +166,20 @@ export class DogCompanion {
 
     // If dog is knocked out, stay curled up gently until healed or regenerated slowly
     if (this.hp <= 0) {
-      this.sprite.setVelocity(0, 0);
+      this.move(0, 0);
       this.sprite.setAlpha(0.55);
       this.syncOverlay();
       return;
     }
     this.sprite.setAlpha(this.invulnTimer > 0 ? 0.72 : 1);
 
+    // Hero's feet sit 3px lower than the cat's: shift so the footprints line up
+    this.trail.record(hero.x, hero.y + 3);
+    this.detectStuck(dt, hero);
+
     // 1. Digging state
     if (this.state === 'dig' && this.targetSpot) {
-      this.sprite.setVelocity(0, 0);
+      this.move(0, 0);
       this.sprite.anims.play('dog-sniff', true);
       this.digTimer += dt;
       this.sniffSparkleTimer += dt;
@@ -199,7 +215,7 @@ export class DogCompanion {
           this.state = 'dig';
           this.digTimer = 0;
           retroAudio.sniff();
-          this.sprite.setVelocity(0, 0);
+          this.move(0, 0);
         } else {
           const speed = 108;
           const angle = Phaser.Math.Angle.Between(
@@ -210,7 +226,7 @@ export class DogCompanion {
           );
           const vx = Math.cos(angle) * speed;
           const vy = Math.sin(angle) * speed;
-          this.sprite.setVelocity(vx, vy);
+          this.move(vx, vy);
           this.updateAnimationFromVelocity(vx, vy);
 
           this.sniffSparkleTimer += dt;
@@ -234,7 +250,7 @@ export class DogCompanion {
 
     let closestEnemy: CombatTarget | null = null;
     let closestEnemyDist = 74;
-    if (distToHero < 130) {
+    if (distToHero < 130 && this.attackSuppressMs <= 0) {
       for (const e of enemies) {
         if (!e.alive) continue;
         const dHero = Phaser.Math.Distance.Between(
@@ -259,7 +275,7 @@ export class DogCompanion {
         closestEnemy.sprite.y,
       );
       if (distToEnemy <= 16) {
-        this.sprite.setVelocity(0, 0);
+        this.move(0, 0);
         if (this.biteCooldown <= 0) {
           this.biteCooldown = 950;
           retroAudio.bark();
@@ -275,7 +291,7 @@ export class DogCompanion {
         const speed = 96;
         const vx = Math.cos(angle) * speed;
         const vy = Math.sin(angle) * speed;
-        this.sprite.setVelocity(vx, vy);
+        this.move(vx, vy);
         this.updateAnimationFromVelocity(vx, vy);
       }
       this.syncOverlay();
@@ -294,7 +310,7 @@ export class DogCompanion {
       );
       this.state = 'attack';
       if (distBoss <= 18) {
-        this.sprite.setVelocity(0, 0);
+        this.move(0, 0);
         this.facing = 'up';
         if (this.biteCooldown <= 0) {
           this.biteCooldown = 950;
@@ -310,7 +326,7 @@ export class DogCompanion {
         );
         const vx = Math.cos(angle) * 102;
         const vy = Math.sin(angle) * 102;
-        this.sprite.setVelocity(vx, vy);
+        this.move(vx, vy);
         this.updateAnimationFromVelocity(vx, vy);
       }
       this.syncOverlay();
@@ -320,24 +336,24 @@ export class DogCompanion {
     // 4. Default: faithful follow behavior
     this.state = 'follow';
     if (distToHero > 220) {
-      // Catch up teleport with sparkle if dog ever gets stuck behind trees/water
-      this.sprite.setPosition(hero.x - 16, hero.y + 8);
-      this.sprite.setVelocity(0, 0);
-      this.spawnSniffMote(this.sprite.x, this.sprite.y, 0xfff3b0);
+      // Far behind (e.g. after a portal or long detour): catch up instantly
+      this.catchUp(hero);
     } else if (distToHero > 26) {
       const speed = distToHero > 75 ? 112 : 84;
+      // Walk the hero's own footsteps so corners and walls never trap us
+      const waypoint = this.trail.next(this.sprite.x, this.sprite.y) ?? hero;
       const angle = Phaser.Math.Angle.Between(
         this.sprite.x,
         this.sprite.y,
-        hero.x,
-        hero.y,
+        waypoint.x,
+        waypoint.y,
       );
       const vx = Math.cos(angle) * speed;
       const vy = Math.sin(angle) * speed;
-      this.sprite.setVelocity(vx, vy);
+      this.move(vx, vy);
       this.updateAnimationFromVelocity(vx, vy);
     } else {
-      this.sprite.setVelocity(0, 0);
+      this.move(0, 0);
       this.stopWalking();
     }
 
@@ -347,6 +363,63 @@ export class DogCompanion {
   private tickTimers(dt: number): void {
     if (this.biteCooldown > 0) this.biteCooldown = Math.max(0, this.biteCooldown - dt);
     if (this.invulnTimer > 0) this.invulnTimer = Math.max(0, this.invulnTimer - dt);
+    if (this.attackSuppressMs > 0) this.attackSuppressMs = Math.max(0, this.attackSuppressMs - dt);
+  }
+
+  private move(vx: number, vy: number): void {
+    this.sprite.setVelocity(vx, vy);
+    this.commandedSpeed = Math.hypot(vx, vy);
+  }
+
+  /**
+   * Safety net: if we keep trying to walk but barely move (wedged on a wall
+   * while chasing an enemy or a sniff spot), resolve it with a short hop.
+   */
+  private detectStuck(dt: number, hero: Phaser.Physics.Arcade.Sprite): void {
+    this.stuckSampleMs += dt;
+    if (this.stuckSampleMs < 300) return;
+    this.stuckSampleMs = 0;
+
+    const moved = Phaser.Math.Distance.Between(
+      this.sprite.x,
+      this.sprite.y,
+      this.stuckSampleX,
+      this.stuckSampleY,
+    );
+    this.stuckSampleX = this.sprite.x;
+    this.stuckSampleY = this.sprite.y;
+
+    if (this.commandedSpeed > 40 && moved < 5) {
+      this.stuckStrikes += 1;
+    } else {
+      this.stuckStrikes = 0;
+    }
+    if (this.stuckStrikes < 3) return;
+    this.stuckStrikes = 0;
+
+    if (this.state === 'sniff' && this.targetSpot) {
+      // Can't path to the spot: hop straight onto it and start digging
+      this.sprite.setPosition(this.targetSpot.x, this.targetSpot.y);
+      this.move(0, 0);
+      this.spawnSniffMote(this.sprite.x, this.sprite.y, 0xfff3b0);
+      return;
+    }
+    if (this.state === 'attack') {
+      // Give up on an enemy we can't reach for a moment
+      this.attackSuppressMs = 1800;
+    }
+    this.catchUp(hero);
+  }
+
+  private catchUp(hero: Phaser.Physics.Arcade.Sprite): void {
+    const spot = this.trail.behindLeader(3) ?? { x: hero.x, y: hero.y };
+    this.sprite.setPosition(spot.x, spot.y);
+    this.move(0, 0);
+    this.stuckSampleX = spot.x;
+    this.stuckSampleY = spot.y;
+    for (let i = 0; i < 3; i++) {
+      this.spawnSniffMote(this.sprite.x, this.sprite.y, 0xfff3b0);
+    }
   }
 
   private updateAnimationFromVelocity(vx: number, vy: number): void {
