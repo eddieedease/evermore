@@ -4,7 +4,6 @@ import {
   FROST_ALTAR_POS,
   FROST_COLS,
   FROST_DOG_SPAWN,
-  FROST_ENEMIES,
   FROST_HERO_SPAWN,
   FROST_LAYOUT,
   FROST_ROWS,
@@ -192,16 +191,30 @@ export class FrostLakeZone implements ZoneController {
     const { scene, dog, hero } = this.host;
     scene.physics.add.collider(dog.sprite, this.waterBlockers);
     this.lastSafe = { x: hero.x, y: hero.y };
+    // Enemies arrive in waves (see world/waveData.ts) — nothing placed here.
+  }
 
-    for (const def of FROST_ENEMIES) {
-      const x = def.col * TILE_SIZE + TILE_SIZE / 2;
-      const y = def.row * TILE_SIZE + TILE_SIZE / 2;
-      const e =
-        def.kind === 'wisp'
-          ? this.host.spawnEnemy(x, y, 'wisp', { ghost: true, customAI: true })
-          : this.host.spawnEnemy(x, y, 'snowslime');
-      if (def.kind === 'wisp') e.attackTimer = Phaser.Math.Between(800, 2000);
-      else scene.physics.add.collider(e.sprite, this.waterBlockers);
+  public onEnemySpawned(enemy: EnemyEntity): void {
+    if (enemy.kind === 'wisp') {
+      enemy.attackTimer = Phaser.Math.Between(800, 2000);
+    } else if (!enemy.ghost) {
+      this.host.scene.physics.add.collider(enemy.sprite, this.waterBlockers);
+    }
+  }
+
+  /** Only spawn on solid snow or lake ice — never in water or on thin ice. */
+  public isSpawnable(x: number, y: number): boolean {
+    const t = this.tileKeyAt(x, y);
+    return t.ch === '.' || t.ch === 'i';
+  }
+
+  public onWavesCleared(): void {
+    if (this.gateOpen) return;
+    if (this.shards.every((s) => s.taken)) {
+      this.meltGate();
+    } else {
+      const n = this.shards.filter((s) => s.taken).length;
+      this.host.message(`De golven zijn verslagen! Verzamel nog ${this.shards.length - n} Zonnescherven om de poort te smelten.`, 4200);
     }
   }
 
@@ -396,7 +409,8 @@ export class FrostLakeZone implements ZoneController {
       this.host.floatText(s.x, s.y - 12, `ZONNESCHERF ${count}/5`, '#ffd23c');
 
       if (count === this.shards.length) {
-        this.meltGate();
+        if (this.host.wavesCleared()) this.meltGate();
+        else this.host.message('Alle 5 Zonnescherven! Overleef de resterende golven om de ijspoort te smelten.', 3800);
       } else if (byDog && !byHero) {
         this.host.message(`Goudvis heeft een Zonnescherf gevonden! (${count}/5)`, 2600);
       }

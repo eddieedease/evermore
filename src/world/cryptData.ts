@@ -44,14 +44,6 @@ export const CRYPT_BRAZIERS: Array<{ col: number; row: number }> = [
   { col: 31, row: 21 },
 ];
 
-export const CRYPT_WRAITHS: Array<{ col: number; row: number }> = [
-  { col: 7, row: 6 },
-  { col: 28, row: 6 },
-  { col: 7, row: 19 },
-  { col: 28, row: 19 },
-  { col: 17, row: 12 },
-  { col: 5, row: 10 },
-];
 
 export const CRYPT_SNIFF_SPOTS: Array<{ col: number; row: number; ingredient: IngredientType }> = [
   { col: 2, row: 6, ingredient: 'ash' },

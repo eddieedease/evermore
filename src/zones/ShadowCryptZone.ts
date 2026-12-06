@@ -9,7 +9,6 @@ import {
   CRYPT_LAYOUT,
   CRYPT_ROWS,
   CRYPT_SNIFF_SPOTS,
-  CRYPT_WRAITHS,
 } from '../world/cryptData';
 import { retroAudio } from '../audio/retroAudio';
 import type { EnemyEntity, HitSource, ZoneController, ZoneHost } from './types';
@@ -101,16 +100,7 @@ export class ShadowCryptZone implements ZoneController {
 
   public spawnContent(): void {
     const { scene, hero } = this.host;
-
-    for (const w of CRYPT_WRAITHS) {
-      const e = this.host.spawnEnemy(
-        w.col * TILE_SIZE + TILE_SIZE / 2,
-        w.row * TILE_SIZE + TILE_SIZE / 2,
-        'wraith',
-        { ghost: true, customAI: true },
-      );
-      e.sprite.setAlpha(0.2);
-    }
+    // Enemies arrive in waves (see world/waveData.ts) — nothing placed here.
 
     // Real Phaser 4 dynamic lighting: everything already in the scene (tiles,
     // props, hero, cat) gets lit; effects created later stay bright on purpose.
@@ -289,8 +279,10 @@ export class ShadowCryptZone implements ZoneController {
         `Vuurschaal ${litCount}/${this.braziers.length} brandt! Schimmen in het vuurlicht verbranden en zijn kwetsbaar.`,
         3200,
       );
-    } else {
+    } else if (this.host.wavesCleared()) {
       this.openExit();
+    } else {
+      this.host.message('Alle vuurschalen branden! Overleef de resterende golven om de uitgang te openen.', 3600);
     }
     this.host.refreshHud();
   }
@@ -320,6 +312,25 @@ export class ShadowCryptZone implements ZoneController {
 
   private lanternRadius(): number {
     return 52 + this.oil * 0.68;
+  }
+
+  public onWavesCleared(): void {
+    if (this.exitOpen) return;
+    if (this.braziers.every((b) => b.lit)) {
+      this.openExit();
+    } else {
+      this.host.message('De golven zijn verslagen! Steek nu de resterende vuurschalen aan om de uitgang te openen.', 4200);
+    }
+  }
+
+  public onEnemySpawned(enemy: EnemyEntity): void {
+    if (enemy.kind === 'wraith') {
+      // Wraiths glow faintly on their own; they are only revealed by light / cat eyes
+      enemy.sprite.setAlpha(0.2);
+      return;
+    }
+    // Skeletons & bats are swallowed by the darkness like everything else
+    (enemy.sprite as unknown as { setLighting: (v: boolean) => unknown }).setLighting(true);
   }
 
   public objective(): { text: string; color: string } {

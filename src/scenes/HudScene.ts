@@ -37,8 +37,11 @@ interface PauseBtn {
 
 const DIALOG_W = 420;
 
-const txt = (color: string, size = FONT_UI): Phaser.Types.GameObjects.Text.TextStyle =>
-  pixelText(color, size);
+const txt = (
+  color: string,
+  size = FONT_UI,
+  extra: Phaser.Types.GameObjects.Text.TextStyle = {},
+): Phaser.Types.GameObjects.Text.TextStyle => pixelText(color, size, extra);
 
 export class HudScene extends Phaser.Scene {
   private heroHpBar!: Phaser.GameObjects.Rectangle;
@@ -61,6 +64,14 @@ export class HudScene extends Phaser.Scene {
   private objectiveText!: Phaser.GameObjects.Text;
 
   private pauseBtnLabel!: Phaser.GameObjects.Text;
+
+  // Waves
+  private waveBadge!: Phaser.GameObjects.Container;
+  private waveBg!: Phaser.GameObjects.Rectangle;
+  private waveText!: Phaser.GameObjects.Text;
+  private banner!: Phaser.GameObjects.Container;
+  private bannerTitle!: Phaser.GameObjects.Text;
+  private bannerSub!: Phaser.GameObjects.Text;
 
   // Boss HP bar
   private bossBarContainer!: Phaser.GameObjects.Container;
@@ -99,6 +110,7 @@ export class HudScene extends Phaser.Scene {
     this.buildPartyPanel();
     this.buildPauseButton();
     this.buildAlchemyPanel();
+    this.buildWaveUi();
     this.buildBossBar();
     this.buildDialogBox();
     this.buildPauseOverlay();
@@ -108,6 +120,7 @@ export class HudScene extends Phaser.Scene {
     this.game.events.on('hud-update', this.onHudUpdate, this);
     this.game.events.on('hud-message', this.onHudMessage, this);
     this.game.events.on('hud-message-hide', this.hideDialog, this);
+    this.game.events.on('hud-banner', this.onBanner, this);
     this.scale.on('enterfullscreen', this.refreshLabels, this);
     this.scale.on('leavefullscreen', this.refreshLabels, this);
 
@@ -115,6 +128,7 @@ export class HudScene extends Phaser.Scene {
       this.game.events.off('hud-update', this.onHudUpdate, this);
       this.game.events.off('hud-message', this.onHudMessage, this);
       this.game.events.off('hud-message-hide', this.hideDialog, this);
+      this.game.events.off('hud-banner', this.onBanner, this);
       this.scale.off('enterfullscreen', this.refreshLabels, this);
       this.scale.off('leavefullscreen', this.refreshLabels, this);
     });
@@ -177,6 +191,39 @@ export class HudScene extends Phaser.Scene {
     bg.on('pointerdown', () => {
       retroAudio.unlock();
       this.togglePause();
+    });
+  }
+
+  /** "GOLF 2/5 · 4 OVER" badge under the pause button + big centred wave banner. */
+  private buildWaveUi(): void {
+    this.waveBg = this.add.rectangle(0, 0, 100, 13, 0x1c1026, 0.88);
+    this.waveBg.setStrokeStyle(1, 0xc792ff, 0.9);
+    this.waveText = this.add.text(0, 0, '', txt('#e9d4ff')).setOrigin(0.5);
+    this.waveBadge = this.add.container(320, 31, [this.waveBg, this.waveText]);
+    this.waveBadge.setVisible(false);
+
+    this.bannerTitle = this.add.text(0, -8, '', txt('#ffe078', FONT_HEADING, { stroke: '#1a1008', strokeThickness: 3 })).setOrigin(0.5);
+    this.bannerSub = this.add.text(0, 10, '', txt('#e9d4ff', FONT_UI, { stroke: '#10101a', strokeThickness: 2 })).setOrigin(0.5);
+    this.banner = this.add.container(320, 150, [this.bannerTitle, this.bannerSub]);
+    this.banner.setDepth(300);
+    this.banner.setAlpha(0);
+  }
+
+  private onBanner(payload: { title: string; subtitle: string }): void {
+    this.bannerTitle.setText(payload.title);
+    this.bannerSub.setText(payload.subtitle);
+    this.tweens.killTweensOf(this.banner);
+    this.banner.setAlpha(0);
+    this.banner.setScale(1.3);
+    this.tweens.add({
+      targets: this.banner,
+      alpha: 1,
+      scale: 1,
+      duration: 220,
+      ease: 'Back.easeOut',
+      onComplete: () => {
+        this.tweens.add({ targets: this.banner, alpha: 0, delay: 1500, duration: 400 });
+      },
     });
   }
 
@@ -470,23 +517,15 @@ export class HudScene extends Phaser.Scene {
     this.spellFireText.setAlpha(inv.ash >= 1 && inv.wax >= 1 ? 1 : 0.45);
     this.spellHealText.setAlpha(inv.root >= 1 && inv.water >= 1 ? 1 : 0.45);
 
-    // Objective line + boss bar
-    let showBoss = false;
-    if (state.objectiveText) {
-      this.objectiveText.setText(state.objectiveText);
-      this.objectiveText.setColor(state.objectiveColor);
-    } else if (state.zone === 'valley') {
-      this.objectiveText.setText(
-        state.portalOpen
-          ? 'PORTAAL OPEN (NO-ruïne!)'
-          : `Dal: ${state.valleyEnemiesRemaining}/${state.valleyEnemiesTotal} monsters`,
-      );
-      this.objectiveText.setColor(state.portalOpen ? '#c792ff' : '#e5d483');
-    } else {
-      this.objectiveText.setText(state.portalOpen ? 'PORTAAL OPEN (arena!)' : 'SPINNENBURCHT');
-      this.objectiveText.setColor(state.portalOpen ? '#c792ff' : '#ff8aa8');
-      showBoss = !!state.boss && !state.boss.defeated;
+    // Objective line, wave counter + boss bar
+    this.objectiveText.setText(state.objectiveText ?? '');
+    this.objectiveText.setColor(state.objectiveColor);
+    this.waveBadge.setVisible(!!state.waveText);
+    if (state.waveText) {
+      this.waveText.setText(state.waveText);
+      this.waveBg.setSize(Math.ceil(this.waveText.width) + 12, 13);
     }
+    const showBoss = !!state.boss && !state.boss.defeated;
 
     this.bossBarContainer.setVisible(showBoss);
     if (showBoss && state.boss) {

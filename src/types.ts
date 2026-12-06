@@ -40,10 +40,10 @@ export interface HudState {
   level: number;
   xp: number;
   xpToNext: number;
-  valleyEnemiesRemaining: number;
-  valleyEnemiesTotal: number;
+  /** Wave status line, e.g. "GOLF 2/5 · 4 OVER" (null outside action levels). */
+  waveText: string | null;
   portalOpen: boolean;
-  /** Objective line supplied by zone controllers (fields 3 & 4). */
+  /** Objective line shown in the alchemy panel. */
   objectiveText: string | null;
   objectiveColor: string;
   boss: BossHudInfo | null;

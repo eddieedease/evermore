@@ -8,7 +8,27 @@ export type EnemyKind =
   | 'spiderling'
   | 'wraith'
   | 'wisp'
-  | 'snowslime';
+  | 'snowslime'
+  // wave enemies
+  | 'boar'
+  | 'spitplant'
+  | 'bigslime'
+  | 'scarab'
+  | 'webspitter'
+  | 'skeleton'
+  | 'bat'
+  | 'wolf'
+  | 'golem';
+
+/** Per-enemy scratch state for the behaviour archetypes (charger, shooter, ...). */
+export interface EnemyAiState {
+  mode: string;
+  timer: number;
+  dirX: number;
+  dirY: number;
+  cooldown: number;
+  marker?: Phaser.GameObjects.Image | null;
+}
 
 export interface EnemyEntity extends CombatTarget {
   kind: EnemyKind;
@@ -30,6 +50,10 @@ export interface EnemyEntity extends CombatTarget {
   immuneTextCd?: number;
   /** Free-use timer for zone AI (e.g. ranged attack cooldown). */
   attackTimer?: number;
+  /** Behaviour archetype state (set for wave enemies with a special pattern). */
+  ai?: EnemyAiState;
+  /** Spawned by the wave director (counts towards clearing the wave). */
+  wave?: number;
 }
 
 export type HitSource = 'weapon' | 'fire' | 'dog';
@@ -57,6 +81,8 @@ export interface ZoneHost {
   refreshHud(): void;
   openPortal(x: number, y: number, target: ZoneId, text: string): void;
   winGame(text: string): void;
+  /** True once all 5 waves of this level have been beaten. */
+  wavesCleared(): boolean;
 }
 
 export interface ZoneController {
@@ -79,6 +105,12 @@ export interface ZoneController {
   canDamageEnemy?(enemy: EnemyEntity): boolean;
   /** Called before damage is applied for any weapon swing / fireball blast. */
   onAreaHit?(x: number, y: number, radius: number, tier: number, source: HitSource): void;
+  /** Called when the last wave of the level is beaten. */
+  onWavesCleared?(): void;
+  /** Called for every enemy spawned mid-level (lighting, extra colliders, ...). */
+  onEnemySpawned?(enemy: EnemyEntity): void;
+  /** Extra spawn-position check (e.g. not on open water). */
+  isSpawnable?(x: number, y: number): boolean;
   /** Preferred fireball target (e.g. an unlit fire bowl), or null for default targeting. */
   fireballTarget?(originX: number, originY: number): { x: number; y: number } | null;
   /** Lets the zone reshape hero movement (ice, slows, hazard avoidance). */

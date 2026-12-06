@@ -9,7 +9,6 @@ import {
   RUINS_PORTAL_POS,
   SIGN_POSTS,
   SNIFF_SPOTS,
-  ENEMY_SPAWNS,
   type SignDef,
 } from '../world/mapData';
 import {
@@ -37,6 +36,11 @@ import { retroAudio } from '../audio/retroAudio';
 import type { MusicTrackId } from '../audio/retroMusic';
 import { PIXEL_FONT } from '../ui/fonts';
 import { WORLD_ZOOM } from '../ui/display';
+import { ENEMY_CATALOG } from '../combat/enemyCatalog';
+import { destroyBehaviorFx, updateBehavior } from '../combat/EnemyBehaviors';
+import { EnemyProjectiles } from '../combat/Projectiles';
+import { WaveDirector, type WaveScaling } from '../combat/WaveDirector';
+import { LEVEL_WAVES } from '../world/waveData';
 import type { EnemyEntity, EnemyKind, ZoneController, ZoneHost } from '../zones/types';
 import { ShadowCryptZone } from '../zones/ShadowCryptZone';
 import { FrostLakeZone } from '../zones/FrostLakeZone';
@@ -77,17 +81,8 @@ const ZONE_MUSIC: Record<ZoneId, MusicTrackId> = {
   frost_lake: 'frost',
 };
 
-const ENEMY_STATS: Record<
-  EnemyKind,
-  { tex: string; anim: string; hp: number; damage: number; speed: number; xp: number; burst: number }
-> = {
-  slime: { tex: 'enemy-slime', anim: 'slime-idle', hp: 24, damage: 9, speed: 34, xp: 18, burst: 0xc792ff },
-  beetle: { tex: 'enemy-beetle', anim: 'beetle-idle', hp: 38, damage: 14, speed: 48, xp: 28, burst: 0xff935c },
-  spiderling: { tex: 'enemy-spiderling', anim: 'spiderling-walk', hp: 20, damage: 10, speed: 56, xp: 14, burst: 0xc792ff },
-  wraith: { tex: 'enemy-wraith', anim: 'wraith-float', hp: 36, damage: 10, speed: 30, xp: 26, burst: 0x9effe8 },
-  wisp: { tex: 'enemy-wisp', anim: 'wisp-pulse', hp: 30, damage: 8, speed: 44, xp: 24, burst: 0xbfe9ff },
-  snowslime: { tex: 'enemy-snowslime', anim: 'snowslime-idle', hp: 32, damage: 10, speed: 36, xp: 20, burst: 0xe6f7ff },
-};
+const ENEMY_STATS = ENEMY_CATALOG;
+const NO_SCALING: WaveScaling = { hpMult: 1, damageMult: 1, speedMult: 1 };
 
 export class GameScene extends Phaser.Scene {
   private zone: ZoneId = 'valley';
@@ -156,6 +151,13 @@ export class GameScene extends Phaser.Scene {
   // Fields 3 & 4 are driven by self-contained zone controllers
   private zoneCtl: ZoneController | null = null;
 
+  // Waves, enemy bullets & status effects
+  private waves: WaveDirector | null = null;
+  private projectiles!: EnemyProjectiles;
+  private heroSlowTimer = 0;
+  private bossAwake = false;
+  private bossSleepTextCd = 0;
+
   private cursors!: Phaser.Types.Input.Keyboard.CursorKeys;
   private keys!: {
     w: Phaser.Input.Keyboard.Key;
@@ -186,6 +188,10 @@ export class GameScene extends Phaser.Scene {
     this.portalTarget = 'boss_arena';
     this.boss = null;
     this.zoneCtl = null;
+    this.waves = null;
+    this.heroSlowTimer = 0;
+    this.bossAwake = false;
+    this.bossSleepTextCd = 0;
     this.heroTrail.clear();
     this.sniffSpots = [];
     this.enemies = [];
@@ -264,7 +270,6 @@ export class GameScene extends Phaser.Scene {
       this.buildValleyMap();
       this.createSniffSpots(SNIFF_SPOTS);
       this.createHeroAndDog(HERO_SPAWN, DOG_SPAWN);
-      this.createValleyEnemies();
     } else {
       this.buildBossArenaMap();
       this.createSniffSpots(ARENA_SNIFF_SPOTS);
@@ -283,6 +288,8 @@ export class GameScene extends Phaser.Scene {
 
     this.setupCollisions();
     this.zoneCtl?.spawnContent();
+    this.projectiles = new EnemyProjectiles(this);
+    this.setupWaves();
     this.setupCamera(worldW, worldH);
     this.setupControls();
 
@@ -304,13 +311,12 @@ export class GameScene extends Phaser.Scene {
       this.emitMessage(this.zoneCtl.introMessage, 7000);
     } else if (this.zone === 'valley') {
       this.emitMessage(
-        'Prehistoria-Dal: Houd [Spatie] ingedrukt om je Botknots op te laden! Versla alle 6 monsters om het ruïneportaal te openen.',
+        'Prehistoria-Dal: Houd [Spatie] ingedrukt om je Botknots op te laden! Overleef 5 golven monsters om het ruïneportaal te openen.',
         6000,
       );
     } else {
-      retroAudio.bossChestOpen();
       this.emitMessage(
-        'PANTSER-SPIN THRAXX! Ontwijk zijn klauwen en wacht tot zijn BORSTKAS OPENT — val dan zijn gloeiende hart aan met opgeladen aanvallen!',
+        'De Spinnenburcht... Pantser-Spin Thraxx slaapt nog. Versla zijn broedsel — 4 golven — voordat hij ontwaakt!',
         6400,
       );
     }
@@ -478,42 +484,40 @@ export class GameScene extends Phaser.Scene {
     this.dog = new DogCompanion(this, dx, dy);
   }
 
-  private createValleyEnemies(): void {
-    this.enemies = ENEMY_SPAWNS.map((def) => {
-      const x = def.col * TILE_SIZE + TILE_SIZE / 2;
-      const y = def.row * TILE_SIZE + TILE_SIZE / 2;
-      return this.spawnEnemyAt(x, y, def.kind, false);
-    });
-  }
-
   private spawnEnemyAt(
     x: number,
     y: number,
     kind: EnemyKind,
     temporary: boolean,
     opts?: { ghost?: boolean; customAI?: boolean },
+    scaling: WaveScaling = NO_SCALING,
+    wave?: number,
   ): EnemyEntity {
     const stats = ENEMY_STATS[kind];
 
     const sprite = this.physics.add.sprite(x, y, stats.tex, 0);
     sprite.setCollideWorldBounds(true);
     sprite.anims.play(stats.anim);
+    if (stats.scale) sprite.setScale(stats.scale);
+    if (stats.tint !== undefined) sprite.setTint(stats.tint);
 
     const body = sprite.body as Phaser.Physics.Arcade.Body;
     body.setSize(10, 8);
-    if (kind === 'wraith' || kind === 'wisp' || kind === 'snowslime') {
-      body.setOffset((sprite.width - 10) / 2, sprite.height - 12);
-    } else {
+    if (kind === 'slime' || kind === 'beetle' || kind === 'spiderling' || kind === 'bigslime' || kind === 'scarab' || kind === 'webspitter') {
       body.setOffset(3, 4);
+    } else {
+      body.setOffset((sprite.width - 10) / 2, Math.max(0, sprite.height - 12));
     }
+    if (stats.rooted) body.setImmovable(true);
 
+    const hp = Math.round(stats.hp * scaling.hpMult);
     const entity: EnemyEntity = {
       sprite,
       kind,
-      hp: stats.hp,
-      maxHp: stats.hp,
-      damage: stats.damage,
-      speed: stats.speed,
+      hp,
+      maxHp: hp,
+      damage: Math.round(stats.damage * scaling.damageMult),
+      speed: stats.speed * scaling.speedMult,
       homeX: x,
       homeY: y,
       alive: true,
@@ -522,16 +526,73 @@ export class GameScene extends Phaser.Scene {
       wanderVy: 0,
       knockbackTimer: 0,
       temporary,
-      ghost: opts?.ghost,
-      customAI: opts?.customAI,
+      ghost: opts?.ghost ?? stats.ghost,
+      customAI: opts?.customAI ?? stats.behavior === 'custom',
+      wave,
     };
 
     if (temporary) {
       this.bindEnemyCollisions(entity);
       this.enemies.push(entity);
+      this.zoneCtl?.onEnemySpawned?.(entity);
     }
 
     return entity;
+  }
+
+  /** Spawn-position check used by the wave director. */
+  private isSpawnable(x: number, y: number): boolean {
+    const b = this.physics.world.bounds;
+    if (x < b.x + 12 || y < b.y + 12 || x > b.right - 12 || y > b.bottom - 12) return false;
+    if (this.isSolidAt(x, y, 6)) return false;
+    return this.zoneCtl?.isSpawnable?.(x, y) ?? true;
+  }
+
+  /** True if a wall / tree / water blocker overlaps this point. */
+  private isSolidAt(x: number, y: number, half = 2): boolean {
+    const bodies = this.physics.overlapRect(x - half, y - half, half * 2, half * 2, false, true);
+    return bodies.some((body) => {
+      const go = (body as Phaser.Physics.Arcade.StaticBody).gameObject;
+      return !!go && this.solids.contains(go);
+    });
+  }
+
+  private setupWaves(): void {
+    const level = LEVEL_WAVES[this.zone];
+    if (!level) return;
+    this.waves = new WaveDirector(
+      {
+        scene: this,
+        focus: () => (this.activeChar === 'hero' ? this.hero : this.dog.sprite),
+        isSpawnable: (x, y) => this.isSpawnable(x, y),
+        spawn: (x, y, kind, scaling, wave) => this.spawnEnemyAt(x, y, kind, true, undefined, scaling, wave),
+        banner: (title, subtitle) => this.game.events.emit('hud-banner', { title, subtitle }),
+        onWaveStart: (index) => this.onWaveStart(index),
+        onAllCleared: () => this.onAllWavesCleared(),
+        refreshHud: () => this.emitHudState(),
+      },
+      level,
+    );
+  }
+
+  private onWaveStart(index: number): void {
+    if (this.zone === 'boss_arena' && index === 4 && this.boss && !this.bossAwake) {
+      this.bossAwake = true;
+      retroAudio.bossSlam();
+      this.cameras.main.shake(500, 0.008);
+      this.emitMessage(
+        'PANTSER-SPIN THRAXX ONTWAAKT! Ontwijk zijn klauwen en wacht tot zijn BORSTKAS OPENT — sla dan zijn gloeiende hart met opgeladen aanvallen!',
+        6000,
+      );
+    }
+  }
+
+  private onAllWavesCleared(): void {
+    if (this.zone === 'valley') {
+      this.openRuinsPortal();
+    }
+    this.zoneCtl?.onWavesCleared?.();
+    this.emitHudState();
   }
 
   /** Narrow API handed to the field 3/4 zone controllers. */
@@ -568,6 +629,7 @@ export class GameScene extends Phaser.Scene {
       refreshHud: () => this.emitHudState(),
       openPortal: (x, y, target, text) => this.openPortalAt(x, y, target, text),
       winGame: (text) => this.winGame(text),
+      wavesCleared: () => this.waves?.isDone ?? true,
     };
   }
 
@@ -706,6 +768,13 @@ export class GameScene extends Phaser.Scene {
     this.updateSniffSpots(dt);
     this.updateBoss(dt);
     this.zoneCtl?.update(dt);
+    this.waves?.update(dt);
+    this.updateProjectiles(dt);
+    if (this.heroSlowTimer > 0) {
+      this.heroSlowTimer = Math.max(0, this.heroSlowTimer - dt);
+      if (this.heroSlowTimer === 0) this.hero.clearTint();
+    }
+    this.bossSleepTextCd = Math.max(0, this.bossSleepTextCd - dt);
     this.checkPortalEntry();
 
     // Depth sort hero & overlays
@@ -849,8 +918,9 @@ export class GameScene extends Phaser.Scene {
         : null;
 
     if (this.activeChar === 'hero') {
+      const slow = this.heroSlowTimer > 0 ? 0.55 : 1;
       const speed =
-        this.attackLockTimer > 0 ? 32 : this.isCharging && this.chargeHoldMs > 160 ? 48 : 88;
+        (this.attackLockTimer > 0 ? 32 : this.isCharging && this.chargeHoldMs > 160 ? 48 : 88) * slow;
       let vx = input.x * speed;
       let vy = input.y * speed;
       if (this.zoneCtl?.adjustHeroVelocity) {
@@ -1181,6 +1251,13 @@ export class GameScene extends Phaser.Scene {
     fromHeroWeapon: boolean,
   ): boolean {
     if (!this.boss || this.boss.defeated) return false;
+    if (!this.bossAwake) {
+      if (this.bossSleepTextCd <= 0) {
+        this.bossSleepTextCd = 1200;
+        this.spawnFloatingText(this.boss.heartX, this.boss.heartY + 18, 'HIJ SLAAPT...', '#cbd5e1');
+      }
+      return false;
+    }
 
     const result = this.boss.tryHit(hitX, hitY, radius, damage, chargeTier);
     if (!result.hit) return false;
@@ -1482,7 +1559,10 @@ export class GameScene extends Phaser.Scene {
     if (this.zoneCtl?.canDamageEnemy && !this.zoneCtl.canDamageEnemy(enemy)) return;
 
     enemy.hp -= amount;
-    enemy.knockbackTimer = heavy ? 220 : 140;
+    const spec = ENEMY_STATS[enemy.kind];
+    // Rooted enemies never budge; heavy ones barely flinch
+    const kbScale = spec.rooted ? 0 : spec.heavy ? 0.25 : 1;
+    enemy.knockbackTimer = (heavy ? 220 : 140) * (spec.rooted ? 0 : spec.heavy ? 0.4 : 1);
     retroAudio.hit();
 
     const angle = Phaser.Math.Angle.Between(
@@ -1491,11 +1571,13 @@ export class GameScene extends Phaser.Scene {
       enemy.sprite.x,
       enemy.sprite.y,
     );
-    const force = heavy ? 140 : 85;
+    const force = (heavy ? 140 : 85) * kbScale;
     enemy.sprite.setVelocity(Math.cos(angle) * force, Math.sin(angle) * force);
     enemy.sprite.setTint(0xffffff);
     this.time.delayedCall(100, () => {
-      if (enemy.alive) enemy.sprite.clearTint();
+      if (!enemy.alive) return;
+      if (spec.tint !== undefined) enemy.sprite.setTint(spec.tint);
+      else enemy.sprite.clearTint();
     });
 
     if (heavy) {
@@ -1538,26 +1620,38 @@ export class GameScene extends Phaser.Scene {
       });
     }
 
-    this.grantXp(ENEMY_STATS[enemy.kind].xp);
+    // Waves bring many more enemies: scale XP down so leveling keeps pace with the difficulty
+    const xpMult = enemy.wave !== undefined ? 0.35 : 1;
+    this.grantXp(Math.max(1, Math.round(ENEMY_STATS[enemy.kind].xp * xpMult)));
 
     if (fromHeroWeapon) {
       this.grantWeaponXp(10);
     }
 
-    // Check if Field 1 is cleared -> open Ruins Portal!
-    if (this.zone === 'valley' && !this.portalOpen) {
-      const remaining = this.getValleyEnemiesRemaining();
-      if (remaining === 0) {
-        this.openRuinsPortal();
+    destroyBehaviorFx(enemy);
+
+    // Giant slimes burst into smaller ones that still belong to the wave
+    const split = ENEMY_STATS[enemy.kind].splitsInto;
+    if (split && this.waves) {
+      const scaling = this.waves.currentScaling();
+      for (let i = 0; i < split.count; i++) {
+        const a = (Math.PI * 2 * i) / split.count + Math.random();
+        const child = this.spawnEnemyAt(
+          enemy.sprite.x + Math.cos(a) * 8,
+          enemy.sprite.y + Math.sin(a) * 6,
+          split.kind,
+          true,
+          undefined,
+          scaling,
+          enemy.wave,
+        );
+        child.knockbackTimer = 200;
+        child.sprite.setVelocity(Math.cos(a) * 90, Math.sin(a) * 90);
+        this.waves.track(child);
       }
     }
 
     this.emitHudState();
-  }
-
-  private getValleyEnemiesRemaining(): number {
-    if (this.zone !== 'valley') return 0;
-    return this.enemies.filter((e) => e.alive && !e.temporary).length;
   }
 
   private openRuinsPortal(): void {
@@ -1639,7 +1733,7 @@ export class GameScene extends Phaser.Scene {
   }
 
   private updateBoss(dt: number): void {
-    if (!this.boss || this.boss.defeated) return;
+    if (!this.boss || this.boss.defeated || !this.bossAwake) return;
 
     const focus = this.activeChar === 'hero' ? this.hero : this.dog.sprite;
 
@@ -1813,6 +1907,41 @@ export class GameScene extends Phaser.Scene {
     this.emitHudState();
   }
 
+  /** Area damage to hero & cat (golem slam). */
+  private slamAt(x: number, y: number, radius: number, damage: number): void {
+    if (Phaser.Math.Distance.Between(this.hero.x, this.hero.y, x, y) <= radius) {
+      this.damageHero(damage, x, y);
+    }
+    if (this.dog.hp > 0 && Phaser.Math.Distance.Between(this.dog.sprite.x, this.dog.sprite.y, x, y) <= radius) {
+      if (this.dog.takeDamage(Math.round(damage * 0.7), x, y)) {
+        this.spawnFloatingText(this.dog.sprite.x, this.dog.sprite.y - 10, `-${Math.round(damage * 0.7)}`, '#ff9e80');
+      }
+    }
+  }
+
+  private updateProjectiles(dt: number): void {
+    this.projectiles.update(dt, {
+      hero: this.hero,
+      dogSprite: this.dog.sprite,
+      dogAlive: this.dog.hp > 0,
+      isSolidAt: (x, y) => this.isSolidAt(x, y),
+      hitHero: (damage, fromX, fromY, slowMs) => {
+        this.damageHero(damage, fromX, fromY);
+        if (slowMs > 0) {
+          if (this.heroSlowTimer <= 0) this.spawnFloatingText(this.hero.x, this.hero.y - 20, 'VERTRAAGD!', '#a8ff7a');
+          this.heroSlowTimer = slowMs;
+          this.hero.setTint(0xa8ff7a);
+        }
+      },
+      hitDog: (damage, fromX, fromY) => {
+        if (this.dog.takeDamage(damage, fromX, fromY)) {
+          this.spawnFloatingText(this.dog.sprite.x, this.dog.sprite.y - 10, `-${damage}`, '#ff9e80');
+          this.emitHudState();
+        }
+      },
+    });
+  }
+
   private updateEnemies(dt: number): void {
     const focusTarget = this.activeChar === 'hero' ? this.hero : this.dog.sprite;
 
@@ -1827,6 +1956,18 @@ export class GameScene extends Phaser.Scene {
       }
       if (enemy.customAI) continue;
 
+      const spec = ENEMY_STATS[enemy.kind];
+      if (
+        updateBehavior(enemy, spec, dt, {
+          scene: this,
+          target: focusTarget,
+          projectiles: this.projectiles,
+          slamAt: (x, y, radius, damage) => this.slamAt(x, y, radius, damage),
+        })
+      ) {
+        continue;
+      }
+
       const distToPlayer = Phaser.Math.Distance.Between(
         enemy.sprite.x,
         enemy.sprite.y,
@@ -1840,8 +1981,10 @@ export class GameScene extends Phaser.Scene {
         enemy.homeY,
       );
 
-      const aggroRange = enemy.kind === 'spiderling' ? 240 : 92;
-      const leashRange = enemy.kind === 'spiderling' ? 320 : 150;
+      // Wave enemies always hunt you down; placed enemies guard their home
+      const hunting = enemy.wave !== undefined;
+      const aggroRange = hunting ? Infinity : spec.aggroRange ?? 92;
+      const leashRange = hunting ? Infinity : (spec.aggroRange ?? 92) + 60;
 
       if (distToPlayer < aggroRange && distFromHome < leashRange) {
         const angle = Phaser.Math.Angle.Between(
@@ -1976,12 +2119,10 @@ export class GameScene extends Phaser.Scene {
       level: this.level,
       xp: this.xp,
       xpToNext: this.xpToNext,
-      valleyEnemiesRemaining: this.getValleyEnemiesRemaining(),
-      valleyEnemiesTotal: ENEMY_SPAWNS.length,
+      waveText: this.waves ? this.waves.statusText() : null,
       portalOpen: this.portalOpen,
-      objectiveText: this.zoneCtl ? this.zoneCtl.objective().text : null,
-      objectiveColor: this.zoneCtl ? this.zoneCtl.objective().color : '#e5d483',
-      boss: this.boss
+      ...this.currentObjective(),
+      boss: this.boss && this.bossAwake
         ? {
             name: this.boss.name,
             hp: Math.ceil(this.boss.hp),
@@ -1998,6 +2139,26 @@ export class GameScene extends Phaser.Scene {
       victory: this.victory,
     };
     this.game.events.emit('hud-update', state);
+  }
+
+  private currentObjective(): { objectiveText: string; objectiveColor: string } {
+    if (this.zoneCtl) {
+      const o = this.zoneCtl.objective();
+      return { objectiveText: o.text, objectiveColor: o.color };
+    }
+    if (this.portalOpen) {
+      return {
+        objectiveText: this.zone === 'valley' ? 'PORTAAL OPEN (NO-ruïne!)' : 'PORTAAL OPEN (arena!)',
+        objectiveColor: '#c792ff',
+      };
+    }
+    if (this.zone === 'valley') {
+      return { objectiveText: 'Overleef 5 golven', objectiveColor: '#e5d483' };
+    }
+    return {
+      objectiveText: this.bossAwake ? 'Versla Thraxx!' : 'Thraxx slaapt...',
+      objectiveColor: '#ff8aa8',
+    };
   }
 
   private emitMessage(text: string, durationMs: number): void {

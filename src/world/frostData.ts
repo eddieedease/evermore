@@ -60,15 +60,6 @@ export const FROST_SHARDS: Array<{ col: number; row: number }> = [
   { col: 37, row: 22 }, // east shore, guarded by frost wisps
 ];
 
-export const FROST_ENEMIES: Array<{ col: number; row: number; kind: 'wisp' | 'snowslime' }> = [
-  { col: 20, row: 8, kind: 'wisp' },
-  { col: 35, row: 20, kind: 'wisp' },
-  { col: 9, row: 19, kind: 'wisp' },
-  { col: 36, row: 11, kind: 'snowslime' },
-  { col: 24, row: 25, kind: 'snowslime' },
-  { col: 9, row: 25, kind: 'snowslime' },
-  { col: 3, row: 14, kind: 'snowslime' },
-];
 
 export const FROST_SNIFF_SPOTS: Array<{ col: number; row: number; ingredient: IngredientType }> = [
   { col: 2, row: 15, ingredient: 'root' },

@@ -52,11 +52,6 @@ export interface SniffSpotDef {
   ingredient: IngredientType;
 }
 
-export interface EnemySpawnDef {
-  col: number;
-  row: number;
-  kind: 'slime' | 'beetle';
-}
 
 export interface SignDef {
   col: number;
@@ -72,12 +67,12 @@ export const SIGN_POSTS: SignDef[] = [
   {
     col: 12,
     row: 9,
-    text: 'PREHISTORIA-DAL — Houd [Spatie] ingedrukt om je Botknots op te laden en druk op [E] zodat Goudvis ingrediënten opsnuffelt! Versla alle 6 monsters voor de Ruïnepoort.',
+    text: 'PREHISTORIA-DAL — Houd [Spatie] ingedrukt om je Botknots op te laden en druk op [E] zodat Goudvis ingrediënten opsnuffelt! Overleef 5 golven monsters om de Ruïnepoort te openen.',
   },
   {
     col: 27,
     row: 8,
-    text: 'OUDE RUÏNE — Versla alle vijanden in het dal om het portaal naar de Spinnenburcht te openen! [1] Vuurbal (As+Was) · [2] Genezing (Wortel+Water).',
+    text: 'OUDE RUÏNE — Overleef alle 5 golven in het dal om het portaal naar de Spinnenburcht te openen! [1] Vuurbal (As+Was) · [2] Genezing (Wortel+Water).',
   },
 ];
 
@@ -96,11 +91,3 @@ export const SNIFF_SPOTS: SniffSpotDef[] = [
   { col: 27, row: 24, ingredient: 'water' },
 ];
 
-export const ENEMY_SPAWNS: EnemySpawnDef[] = [
-  { col: 6, row: 20, kind: 'slime' },
-  { col: 16, row: 6, kind: 'slime' },
-  { col: 23, row: 10, kind: 'slime' },
-  { col: 29, row: 5, kind: 'beetle' },
-  { col: 34, row: 14, kind: 'beetle' },
-  { col: 30, row: 23, kind: 'slime' },
-];
