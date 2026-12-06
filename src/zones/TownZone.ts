@@ -35,6 +35,8 @@ interface Trigger {
   y: number;
   w: number;
   h: number;
+  /** Only fires while walking upwards into it (house doors). */
+  needsUp?: boolean;
   onEnter: () => void;
 }
 
@@ -165,6 +167,7 @@ export class TownZone implements ZoneController {
         y: bottom - 4,
         w: 14,
         h: 8,
+        needsUp: true,
         onEnter: () =>
           this.leave(() =>
             this.host.goTo('interior', { interior: house.interior.id, village: v.id }),
@@ -339,9 +342,16 @@ export class TownZone implements ZoneController {
     if (near) this.prompt.setPosition(near.x, near.y - 20);
 
     if (this.leaving || this.dialogue) return;
-    const hero = this.host.hero;
+    // Use the hero's real feet (physics body) plus a small margin, so walking
+    // up against a door — which stops you at the wall — always counts.
+    const body = this.host.hero.body as Phaser.Physics.Arcade.Body;
+    const fx = body.x - 2;
+    const fy = body.y - 4;
+    const fw = body.width + 4;
+    const fh = body.height + 8;
     for (const t of this.triggers) {
-      if (hero.x >= t.x && hero.x <= t.x + t.w && hero.y + 4 >= t.y && hero.y + 4 <= t.y + t.h) {
+      if (fx < t.x + t.w && fx + fw > t.x && fy < t.y + t.h && fy + fh > t.y) {
+        if (t.needsUp && !(body.blocked.up || body.velocity.y < -10)) continue;
         t.onEnter();
         if (this.leaving) return;
       }
