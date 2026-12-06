@@ -34,6 +34,7 @@ import {
   type ZoneId,
 } from '../types';
 import { retroAudio } from '../audio/retroAudio';
+import type { MusicTrackId } from '../audio/retroMusic';
 import { PIXEL_FONT } from '../ui/fonts';
 import { WORLD_ZOOM } from '../ui/display';
 import type { EnemyEntity, EnemyKind, ZoneController, ZoneHost } from '../zones/types';
@@ -67,6 +68,14 @@ export interface GameSceneInitData {
 
 const WEAPON_MAX_LEVEL = 3;
 const CHARGE_TIME_PER_TIER_MS = 680;
+
+/** Background music per field. */
+const ZONE_MUSIC: Record<ZoneId, MusicTrackId> = {
+  valley: 'valley',
+  boss_arena: 'boss',
+  shadow_crypt: 'crypt',
+  frost_lake: 'frost',
+};
 
 const ENEMY_STATS: Record<
   EnemyKind,
@@ -278,6 +287,7 @@ export class GameScene extends Phaser.Scene {
     this.setupControls();
 
     this.cameras.main.fadeIn(350, 12, 10, 18);
+    retroAudio.playMusic(ZONE_MUSIC[this.zone]);
 
     this.input.once('pointerdown', () => retroAudio.unlock());
     this.input.keyboard?.once('keydown', () => retroAudio.unlock());
@@ -1730,7 +1740,8 @@ export class GameScene extends Phaser.Scene {
     this.victory = true;
     this.cancelCharge();
     this.hero.setVelocity(0, 0);
-    this.dog.sprite.setVelocity(0, 0);
+    retroAudio.victoryFanfare();
+    retroAudio.playMusic('victory');
     retroAudio.victoryFanfare();
     this.cameras.main.flash(600, 255, 236, 170);
     this.emitHudState();

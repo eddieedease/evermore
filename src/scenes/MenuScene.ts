@@ -34,6 +34,7 @@ export class MenuScene extends Phaser.Scene {
     this.setupKeyboard();
 
     this.cameras.main.fadeIn(300, 10, 14, 18);
+    retroAudio.playMusic('title');
   }
 
   private buildRetroBackdrop(): void {

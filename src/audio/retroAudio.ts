@@ -1,3 +1,5 @@
+import { MusicPlayer, type MusicTrackId } from './retroMusic';
+
 /**
  * Lightweight 16-bit style Web Audio synthesizer.
  * Zero external files or network dependencies.
@@ -5,9 +7,10 @@
 class RetroAudio {
   private ctx: AudioContext | null = null;
   private muted = false;
+  private readonly music = new MusicPlayer();
 
-  private ensureContext(): AudioContext | null {
-    if (this.muted) return null;
+  /** Creates/resumes the shared AudioContext (music needs it even while muted). */
+  private getContext(): AudioContext | null {
     if (!this.ctx && typeof window !== 'undefined') {
       const AudioCtx =
         window.AudioContext ||
@@ -15,6 +18,7 @@ class RetroAudio {
           .webkitAudioContext;
       if (AudioCtx) {
         this.ctx = new AudioCtx();
+        this.music.attach(this.ctx);
       }
     }
     if (this.ctx && this.ctx.state === 'suspended') {
@@ -23,8 +27,14 @@ class RetroAudio {
     return this.ctx;
   }
 
+  /** Context for sound effects: null while muted. */
+  private ensureContext(): AudioContext | null {
+    if (this.muted) return null;
+    return this.getContext();
+  }
+
   public unlock(): void {
-    this.ensureContext();
+    this.getContext();
   }
 
   public isMuted(): boolean {
@@ -33,7 +43,17 @@ class RetroAudio {
 
   public toggleMute(): boolean {
     this.muted = !this.muted;
+    this.music.setMuted(this.muted);
     return this.muted;
+  }
+
+  /** Switch background music (cross-fades; starts once audio is unlocked). */
+  public playMusic(id: MusicTrackId): void {
+    this.music.play(id);
+  }
+
+  public stopMusic(): void {
+    this.music.stop();
   }
 
   private playTone(
