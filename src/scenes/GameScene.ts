@@ -34,6 +34,8 @@ import {
   type ZoneId,
 } from '../types';
 import { retroAudio } from '../audio/retroAudio';
+import { PIXEL_FONT } from '../ui/fonts';
+import { WORLD_ZOOM } from '../ui/display';
 import type { EnemyEntity, EnemyKind, ZoneController, ZoneHost } from '../zones/types';
 import { ShadowCryptZone } from '../zones/ShadowCryptZone';
 import { FrostLakeZone } from '../zones/FrostLakeZone';
@@ -610,8 +612,8 @@ export class GameScene extends Phaser.Scene {
   private setupCamera(worldW: number, worldH: number): void {
     const cam = this.cameras.main;
     cam.setBounds(0, 0, worldW, worldH);
-    // Exact integer 2x zoom inside 640x400 canvas -> razor-sharp 2x2 pixel blocks (320x200 world viewport)
-    cam.setZoom(2);
+    // Integer zoom on the 1280x800 canvas -> 320x200 world viewport, razor-sharp 4x4 pixel blocks
+    cam.setZoom(WORLD_ZOOM);
     cam.setRoundPixels(true);
     cam.startFollow(this.hero, true, 0.14, 0.14);
   }
@@ -1896,9 +1898,9 @@ export class GameScene extends Phaser.Scene {
     color: string,
   ): void {
     const label = this.add.text(x, y, text, {
-      fontFamily: 'ui-monospace, monospace',
-      fontSize: '9px',
-      fontStyle: 'bold',
+      fontFamily: PIXEL_FONT,
+      fontSize: '8px',
+      resolution: 2, // 8px font, 2x raster, world zoom 4 -> 2 canvas px per font pixel (crisp)
       color,
       stroke: '#101418',
       strokeThickness: 3,

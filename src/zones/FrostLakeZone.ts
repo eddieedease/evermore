@@ -68,6 +68,7 @@ export class FrostLakeZone implements ZoneController {
   private gateBlocks: Phaser.Physics.Arcade.Sprite[] = [];
   private shards: Shard[] = [];
   private icicles: Icicle[] = [];
+  private flakes: Array<{ sprite: Phaser.GameObjects.Image; rx: number; ry: number; vx: number; vy: number }> = [];
   private gateOpen = false;
   private won = false;
   private lastSafe = { x: 0, y: 0 };
@@ -158,24 +159,32 @@ export class FrostLakeZone implements ZoneController {
       return { x, y, sprite, taken: false };
     });
 
-    // Gentle snowfall drifting across the lake (screen-space, unaffected by camera)
+    // Gentle snowfall: world-space flakes that wrap around the visible view
     for (let i = 0; i < 40; i++) {
-      const flake = scene.add.image(
-        Phaser.Math.Between(0, 320),
-        Phaser.Math.Between(0, 200),
-        'fx-sparkle',
-      );
-      flake.setScrollFactor(0).setScale(0.25).setAlpha(0.7).setDepth(9000);
-      scene.tweens.add({
-        targets: flake,
-        y: flake.y + 220,
-        x: flake.x - Phaser.Math.Between(10, 40),
-        duration: Phaser.Math.Between(5000, 9000),
-        repeat: -1,
-        onRepeat: () => {
-          flake.setPosition(Phaser.Math.Between(0, 360), -10);
-        },
+      const sprite = scene.add.image(0, 0, 'fx-sparkle');
+      sprite.setScale(0.25).setAlpha(0.7).setDepth(9000);
+      this.flakes.push({
+        sprite,
+        // position relative to the camera view, in world units
+        rx: Phaser.Math.Between(0, 320),
+        ry: Phaser.Math.Between(0, 200),
+        vx: -Phaser.Math.FloatBetween(2, 6),
+        vy: Phaser.Math.FloatBetween(18, 34),
       });
+    }
+  }
+
+  private updateSnow(dt: number): void {
+    const view = this.host.scene.cameras.main.worldView;
+    for (const f of this.flakes) {
+      f.rx += (f.vx * dt) / 1000;
+      f.ry += (f.vy * dt) / 1000;
+      if (f.ry > view.height + 4) {
+        f.ry = -4;
+        f.rx = Phaser.Math.Between(0, Math.round(view.width) + 20);
+      }
+      if (f.rx < -4) f.rx += view.width + 8;
+      f.sprite.setPosition(Math.round(view.x + f.rx), Math.round(view.y + f.ry));
     }
   }
 
@@ -269,6 +278,7 @@ export class FrostLakeZone implements ZoneController {
       hero.clearTint();
     }
 
+    this.updateSnow(dt);
     this.updateThinIce(dt);
     this.checkHeroFooting();
     this.checkDogFooting();
