@@ -35,7 +35,11 @@ import {
 import { retroAudio } from '../audio/retroAudio';
 import type { MusicTrackId } from '../audio/retroMusic';
 import { PIXEL_FONT } from '../ui/fonts';
-import { WORLD_ZOOM } from '../ui/display';
+import { GAME_HEIGHT, GAME_WIDTH, WORLD_ZOOM } from '../ui/display';
+import { TownZone } from '../zones/TownZone';
+import { isVillageId, type VillageId } from '../world/villageData';
+import { progress } from '../state/progress';
+import { STORY_START_ZONE } from '../state/progress';
 import { ENEMY_CATALOG } from '../combat/enemyCatalog';
 import { destroyBehaviorFx, updateBehavior } from '../combat/EnemyBehaviors';
 import { EnemyProjectiles } from '../combat/Projectiles';
@@ -68,6 +72,11 @@ export interface CarryState {
 export interface GameSceneInitData {
   zone?: ZoneId;
   carry?: CarryState;
+  /** For zone "interior": which house, and the village it belongs to. */
+  interior?: string;
+  village?: ZoneId;
+  /** Override the spawn position (e.g. just outside a door). */
+  spawn?: { x: number; y: number };
 }
 
 const WEAPON_MAX_LEVEL = 3;
@@ -79,6 +88,10 @@ const ZONE_MUSIC: Record<ZoneId, MusicTrackId> = {
   boss_arena: 'boss',
   shadow_crypt: 'crypt',
   frost_lake: 'frost',
+  village_home: 'village',
+  village_moss: 'village',
+  village_snow: 'village',
+  interior: 'village',
 };
 
 const ENEMY_STATS = ENEMY_CATALOG;
@@ -150,6 +163,9 @@ export class GameScene extends Phaser.Scene {
 
   // Fields 3 & 4 are driven by self-contained zone controllers
   private zoneCtl: ZoneController | null = null;
+  private interiorId: string | undefined;
+  private villageId: ZoneId | undefined;
+  private spawnOverride: { x: number; y: number } | undefined;
 
   // Waves, enemy bullets & status effects
   private waves: WaveDirector | null = null;
@@ -179,7 +195,10 @@ export class GameScene extends Phaser.Scene {
   }
 
   public init(data?: GameSceneInitData): void {
-    this.zone = data?.zone ?? 'valley';
+    this.zone = data?.zone ?? STORY_START_ZONE;
+    this.interiorId = data?.interior;
+    this.villageId = data?.village;
+    this.spawnOverride = data?.spawn;
     this.transitioning = false;
     this.gameOver = false;
     this.victory = false;
@@ -241,6 +260,11 @@ export class GameScene extends Phaser.Scene {
       this.zoneCtl = new ShadowCryptZone(this.makeZoneHost());
     } else if (this.zone === 'frost_lake') {
       this.zoneCtl = new FrostLakeZone(this.makeZoneHost());
+    } else if (isVillageId(this.zone)) {
+      this.zoneCtl = new TownZone(this.makeZoneHost(), this.zone);
+    } else if (this.zone === 'interior') {
+      const village = this.villageId && isVillageId(this.villageId) ? this.villageId : 'village_home';
+      this.zoneCtl = new TownZone(this.makeZoneHost(), village as VillageId, this.interiorId);
     }
 
     const cols = this.zoneCtl
@@ -266,6 +290,12 @@ export class GameScene extends Phaser.Scene {
       this.zoneCtl.buildMap();
       this.createSniffSpots(this.zoneCtl.sniffSpots);
       this.createHeroAndDog(this.zoneCtl.heroSpawn, this.zoneCtl.dogSpawn);
+      if (this.spawnOverride) {
+        this.hero.setPosition(this.spawnOverride.x, this.spawnOverride.y);
+        this.dog.sprite.setPosition(this.spawnOverride.x - 14, this.spawnOverride.y + 4);
+        this.heroFacing = 'down';
+        this.hero.setFrame(0);
+      }
     } else if (this.zone === 'valley') {
       this.buildValleyMap();
       this.createSniffSpots(SNIFF_SPOTS);
@@ -308,7 +338,8 @@ export class GameScene extends Phaser.Scene {
     this.emitHudState();
 
     if (this.zoneCtl) {
-      this.emitMessage(this.zoneCtl.introMessage, 7000);
+      // Villages show their own intro (first visit only); fields always do
+      if (this.zoneCtl.introMessage) this.emitMessage(this.zoneCtl.introMessage, 7000);
     } else if (this.zone === 'valley') {
       this.emitMessage(
         'Prehistoria-Dal: Houd [Spatie] ingedrukt om je Botknots op te laden! Overleef 5 golven monsters om het ruïneportaal te openen.',
@@ -630,6 +661,21 @@ export class GameScene extends Phaser.Scene {
       openPortal: (x, y, target, text) => this.openPortalAt(x, y, target, text),
       winGame: (text) => this.winGame(text),
       wavesCleared: () => this.waves?.isDone ?? true,
+      say: (speaker, text) => this.game.events.emit('hud-message', { text, durationMs: 0, speaker }),
+      hideDialogue: () => this.game.events.emit('hud-message-hide'),
+      banner: (title, subtitle) => this.game.events.emit('hud-banner', { title, subtitle }),
+      goTo: (zone, opts) => this.travel(zone, opts),
+      healParty: () => {
+        this.heroHp = this.heroMaxHp;
+        this.dog.hp = this.dog.maxHp;
+        this.emitHudState();
+      },
+      addIngredients: (delta) => {
+        for (const [k, v] of Object.entries(delta) as Array<[IngredientType, number]>) {
+          this.inventory[k] += v;
+        }
+        this.emitHudState();
+      },
     };
   }
 
@@ -683,7 +729,13 @@ export class GameScene extends Phaser.Scene {
 
   private setupCamera(worldW: number, worldH: number): void {
     const cam = this.cameras.main;
-    cam.setBounds(0, 0, worldW, worldH);
+    // Rooms smaller than the 320x200 view are centred in a dark void
+    const viewW = GAME_WIDTH / WORLD_ZOOM;
+    const viewH = GAME_HEIGHT / WORLD_ZOOM;
+    const bx = worldW < viewW ? -Math.floor((viewW - worldW) / 2) : 0;
+    const by = worldH < viewH ? -Math.floor((viewH - worldH) / 2) : 0;
+    cam.setBounds(bx, by, Math.max(worldW, viewW), Math.max(worldH, viewH));
+    if (this.zoneCtl?.cameraBackground) cam.setBackgroundColor(this.zoneCtl.cameraBackground);
     // Integer zoom on the 1280x800 canvas -> 320x200 world viewport, razor-sharp 4x4 pixel blocks
     cam.setZoom(WORLD_ZOOM);
     cam.setRoundPixels(true);
@@ -740,6 +792,20 @@ export class GameScene extends Phaser.Scene {
     }
     if (this.stamina < 100 && !this.isCharging) {
       this.stamina = Math.min(100, this.stamina + dt * 0.09);
+    }
+
+    // In conversation: stand still, [E] / [Space] advance the dialogue
+    if (this.zoneCtl?.isInputLocked?.()) {
+      this.cancelCharge();
+      this.hero.setVelocity(0, 0);
+      this.updateHeroAnim(0, 0);
+      this.dog.sprite.setVelocity(0, 0);
+      if (Phaser.Input.Keyboard.JustDown(this.keys.e) || Phaser.Input.Keyboard.JustDown(this.keys.space)) {
+        this.zoneCtl.advanceDialogue?.();
+      }
+      this.zoneCtl.update(dt);
+      this.hero.setDepth(this.hero.y);
+      return;
     }
 
     // Character switch
@@ -1329,6 +1395,9 @@ export class GameScene extends Phaser.Scene {
   private performInteractOrSniff(): void {
     const actor = this.activeChar === 'hero' ? this.hero : this.dog.sprite;
 
+    // Villages: talk to people, read books & signs
+    if (this.zoneCtl?.interact?.(actor)) return;
+
     for (const s of this.signs) {
       const dist = Phaser.Math.Distance.Between(actor.x, actor.y, s.x, s.y);
       if (dist <= 30) {
@@ -1702,34 +1771,47 @@ export class GameScene extends Phaser.Scene {
       this.portalY,
     );
     if (dist <= 18) {
-      this.transitioning = true;
-      this.cancelCharge();
-      this.hero.setVelocity(0, 0);
-      this.dog.sprite.setVelocity(0, 0);
       retroAudio.portalOpen();
-
-      const carry: CarryState = {
-        heroHp: Math.max(Math.ceil(this.heroMaxHp * 0.75), this.heroHp),
-        heroMaxHp: this.heroMaxHp,
-        dogHp: Math.max(Math.ceil(this.dog.maxHp * 0.75), this.dog.hp),
-        dogMaxHp: this.dog.maxHp,
-        level: this.level,
-        xp: this.xp,
-        xpToNext: this.xpToNext,
-        weaponLevel: this.weaponLevel,
-        weaponXp: this.weaponXp,
-        weaponXpToNext: this.weaponXpToNext,
-        inventory: { ...this.inventory },
-      };
-
-      this.cameras.main.fadeOut(450, 12, 10, 18);
-      this.cameras.main.once(
-        Phaser.Cameras.Scene2D.Events.FADE_OUT_COMPLETE,
-        () => {
-          this.scene.restart({ zone: this.portalTarget, carry });
-        },
-      );
+      this.travel(this.portalTarget);
     }
+  }
+
+  /** Snapshot of everything that carries over between areas. */
+  private buildCarry(): CarryState {
+    return {
+      heroHp: Math.max(Math.ceil(this.heroMaxHp * 0.75), this.heroHp),
+      heroMaxHp: this.heroMaxHp,
+      dogHp: Math.max(Math.ceil(this.dog.maxHp * 0.75), this.dog.hp),
+      dogMaxHp: this.dog.maxHp,
+      level: this.level,
+      xp: this.xp,
+      xpToNext: this.xpToNext,
+      weaponLevel: this.weaponLevel,
+      weaponXp: this.weaponXp,
+      weaponXpToNext: this.weaponXpToNext,
+      inventory: { ...this.inventory },
+    };
+  }
+
+  /** Fade out and continue in another area with all stats intact. */
+  private travel(
+    zone: ZoneId,
+    opts: { interior?: string; village?: ZoneId; spawn?: { x: number; y: number } } = {},
+  ): void {
+    if (this.transitioning) return;
+    this.transitioning = true;
+    this.cancelCharge();
+    this.hero.setVelocity(0, 0);
+    this.dog.sprite.setVelocity(0, 0);
+
+    const carry = this.buildCarry();
+    progress.stats = carry;
+    this.game.events.emit('hud-message-hide');
+
+    this.cameras.main.fadeOut(350, 12, 10, 18);
+    this.cameras.main.once(Phaser.Cameras.Scene2D.Events.FADE_OUT_COMPLETE, () => {
+      this.scene.restart({ zone, carry, ...opts } satisfies GameSceneInitData);
+    });
   }
 
   private updateBoss(dt: number): void {
@@ -1818,14 +1900,14 @@ export class GameScene extends Phaser.Scene {
 
     this.emitHudState();
 
-    // Field 2 cleared -> a portal to Field 3 opens in the middle of the arena
+    // Thraxx defeated -> a portal opens to Mosgrond, the village he held captive
     this.time.delayedCall(1400, () => {
       if (this.gameOver) return;
       this.openPortalAt(
         (ARENA_COLS / 2) * TILE_SIZE,
         (ARENA_ROWS / 2 + 1) * TILE_SIZE,
-        'shadow_crypt',
-        'OVERWINNING! Thraxx is verslagen! Een portaal naar het donkere Schemergewelf (veld 3) is in het midden van de arena verschenen.',
+        'village_moss',
+        'OVERWINNING! Thraxx is verslagen! In het midden van de arena opent een portaal naar Mosgrond, het dorp dat hij gevangen hield.',
       );
     });
   }
@@ -2072,15 +2154,16 @@ export class GameScene extends Phaser.Scene {
   }
 
   /** Retry the current field with the stats the player entered it with. */
+  /** Retry the current area with the stats the player entered it with (story flags are kept). */
   private restartCurrentField(): void {
-    if (this.zone !== 'valley' && this.entryCarry) {
-      this.scene.restart({
-        zone: this.zone,
-        carry: { ...this.entryCarry, inventory: { ...this.entryCarry.inventory } },
-      });
-    } else {
-      this.scene.restart({ zone: 'valley' });
-    }
+    this.scene.restart({
+      zone: this.zone,
+      carry: this.entryCarry
+        ? { ...this.entryCarry, inventory: { ...this.entryCarry.inventory } }
+        : undefined,
+      interior: this.interiorId,
+      village: this.villageId,
+    } satisfies GameSceneInitData);
   }
 
   private onRestartFieldRequest(): void {
@@ -2090,7 +2173,9 @@ export class GameScene extends Phaser.Scene {
 
   private handleRestartKey(): void {
     if (this.victory) {
-      this.scene.restart({ zone: 'valley' });
+      // The sun is back: a brand-new adventure starts at home
+      progress.reset();
+      this.scene.restart({ zone: STORY_START_ZONE });
     } else {
       this.restartCurrentField();
     }

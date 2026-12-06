@@ -6,7 +6,15 @@ export type ActiveCharacter = 'hero' | 'dog';
 
 export type DogState = 'follow' | 'sniff' | 'dig' | 'attack' | 'controlled';
 
-export type ZoneId = 'valley' | 'boss_arena' | 'shadow_crypt' | 'frost_lake';
+export type ZoneId =
+  | 'valley'
+  | 'boss_arena'
+  | 'shadow_crypt'
+  | 'frost_lake'
+  | 'village_home'
+  | 'village_moss'
+  | 'village_snow'
+  | 'interior';
 
 export interface Inventory {
   ash: number;

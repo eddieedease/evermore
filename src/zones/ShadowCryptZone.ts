@@ -295,8 +295,8 @@ export class ShadowCryptZone implements ZoneController {
     this.host.openPortal(
       x,
       y,
-      'frost_lake',
-      'ALLE VUURSCHALEN BRANDEN! Het gewelf baadt in licht en in de noordelijke hal is een portaal verschenen — op naar het Vorstmeer!',
+      'village_snow',
+      'ALLE VUURSCHALEN BRANDEN! In de noordelijke hal is een portaal verschenen — het leidt naar Rijpdal, het laatste dorp voor het Vorstmeer.',
     );
   }
 

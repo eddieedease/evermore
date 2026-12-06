@@ -83,6 +83,16 @@ export interface ZoneHost {
   winGame(text: string): void;
   /** True once all 5 waves of this level have been beaten. */
   wavesCleared(): boolean;
+
+  // --- village / story helpers
+  /** Show a dialogue line with a speaker tag (stays until hideDialogue). */
+  say(speaker: string, text: string): void;
+  hideDialogue(): void;
+  banner(title: string, subtitle: string): void;
+  /** Fade out and continue in another zone, keeping all stats. */
+  goTo(zone: ZoneId, opts?: { interior?: string; village?: ZoneId; spawn?: { x: number; y: number } }): void;
+  healParty(): void;
+  addIngredients(delta: Partial<Record<IngredientType, number>>): void;
 }
 
 export interface ZoneController {
@@ -105,6 +115,13 @@ export interface ZoneController {
   canDamageEnemy?(enemy: EnemyEntity): boolean;
   /** Called before damage is applied for any weapon swing / fireball blast. */
   onAreaHit?(x: number, y: number, radius: number, tier: number, source: HitSource): void;
+  /** [E] pressed by the active character: return true if the zone handled it. */
+  interact?(actor: { x: number; y: number }): boolean;
+  /** While true the player can't move or attack (dialogue); [E]/[Space] call advanceDialogue. */
+  isInputLocked?(): boolean;
+  advanceDialogue?(): void;
+  /** Camera background colour (e.g. black void around small interiors). */
+  readonly cameraBackground?: string;
   /** Called when the last wave of the level is beaten. */
   onWavesCleared?(): void;
   /** Called for every enemy spawned mid-level (lighting, extra colliders, ...). */

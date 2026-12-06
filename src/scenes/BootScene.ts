@@ -4,6 +4,7 @@ import { generateBossAndWeaponTextures } from '../assets/bossArt';
 import { createZoneAnimations, generateZoneTextures } from '../assets/zoneArt';
 import { loadPixelFont } from '../ui/fonts';
 import { createWaveEnemyAnimations, generateWaveEnemyTextures } from '../assets/waveEnemyArt';
+import { createVillageAnimations, generateVillageTextures } from '../assets/villageArt';
 
 export class BootScene extends Phaser.Scene {
   constructor() {
@@ -15,9 +16,11 @@ export class BootScene extends Phaser.Scene {
     generateBossAndWeaponTextures(this);
     generateZoneTextures(this);
     generateWaveEnemyTextures(this);
+    generateVillageTextures(this);
     this.createAnimations();
     createZoneAnimations(this);
     createWaveEnemyAnimations(this);
+    createVillageAnimations(this);
 
     // Text is rasterised once at creation, so the pixel font must be ready first
     void loadPixelFont().then(() => this.scene.start('MenuScene'));

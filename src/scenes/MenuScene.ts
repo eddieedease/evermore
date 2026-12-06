@@ -5,8 +5,7 @@ import { useUiCamera } from '../ui/display';
 import type { ZoneId } from '../types';
 import type { CarryState, GameSceneInitData } from './GameScene';
 
-/** Where a brand-new adventure begins. */
-export const STORY_START_ZONE: ZoneId = 'valley';
+import { STORY_START_ZONE, progress } from '../state/progress';
 
 export class MenuScene extends Phaser.Scene {
   private startBtnBg!: Phaser.GameObjects.Rectangle;
@@ -179,12 +178,14 @@ export class MenuScene extends Phaser.Scene {
     this.starting = true;
     retroAudio.unlock();
     retroAudio.portalOpen();
+    progress.reset();
 
     const carry = ZONE_PRESETS[zone];
     const initData: GameSceneInitData = carry ? { zone, carry } : { zone };
 
-    this.scene.start('GameScene', initData);
+    // HUD first, so it already listens when the game scene sends its intro message
     this.scene.launch('HudScene');
+    this.scene.start('GameScene', initData);
   }
 }
 
