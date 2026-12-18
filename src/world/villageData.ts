@@ -4,12 +4,12 @@ import { progress } from '../state/progress';
 import { GridBuilder } from './gridBuilder';
 
 /**
- * The three villages of "Evermore | Legend of Goudvis" and the story that
- * links the action levels:
+ * The three villages of "Evermore | Legend of Goudvis" and the continuous
+ * south-to-north journey linking every area:
  *
- *  Klaverhoeve  → Prehistoria-Dal → Spinnenburcht
- *  → Mosgrond   → Schemergewelf
- *  → Rijpdal    → Vorstmeer → Zonnealtaar (ending)
+ *  Cloverstead  → Prehistoria Valley → (ruin stairs) → Spider Lair (approach + Thraxx)
+ *  → Mossvale   → (chapel stairs)    → Twilight Crypt
+ *  → Frosthollow → Frost Lake        → Sun Altar (ending)
  *
  * Layout legend: '.' ground · ',' path · 'T' tree/pine (solid) · '~' pond (solid)
  *                'i' frozen pond (walkable) · 'f' flowers
@@ -99,12 +99,12 @@ export const INTERIOR_ROWS = 10;
 const say = (...lines: string[]): DialogueResult => ({ lines });
 
 // =====================================================================
-// 1. KLAVERHOEVE — home village
+// 1. CLOVERSTEAD — home village
 // =====================================================================
 
 const brem: NpcDef = {
   id: 'brem',
-  name: 'Oma Brem',
+  name: 'Gran Brem',
   look: 'brem',
   col: 8,
   row: 4,
@@ -113,46 +113,50 @@ const brem: NpcDef = {
     if (!progress.has('brem_quest')) {
       return {
         lines: [
-          'Ah, daar ben je — en Goudvis ook, natuurlijk.',
-          'Voel je het? De zon geeft elke dag minder warmte. De oogst bevriest al op het veld.',
-          'Vroeger rustte de Zonnesteen op het Zonnealtaar, ver in het noorden aan het Vorstmeer. Hij is in vijf scherven gebarsten.',
-          'Wie hem wil herstellen, moet door het Prehistoria-Dal, langs de Spinnenburcht en door het donkere Schemergewelf.',
-          'Ga eerst langs bij Smid Joris, in het huis met het blauwe dak. Met lege handen kom je niet ver.',
+          'Ah, there you are — and Goudvis too, of course.',
+          'Can you feel it? The sun grows colder every day. Our crops are already freezing in the fields.',
+          'Long ago, the Sunstone rested on the Sun Altar far north across Frost Lake. Now it lies shattered into five shards.',
+          'To restore it, follow the north road through Prehistoria Valley, descend beneath its ruins into the Spider Lair, and cross the dark Twilight Crypt.',
+          'First, visit Blacksmith Joris in the blue-roofed house to the east. You cannot leave empty-handed.',
         ],
         onEnd: () => progress.set('brem_quest'),
       };
     }
-    if (!progress.has('got_club')) return say('Smid Joris woont in het huis met het blauwe dak, aan de oostkant van het dorp.');
-    return say('Wees voorzichtig, kind. En luister naar Goudvis — haar neus is beter dan die van wie ook.');
+    if (!progress.has('got_club')) {
+      return say('Blacksmith Joris lives in the house with the blue roof on the east side of town.');
+    }
+    return say('Stay safe out there, child. And trust Goudvis — her nose is sharper than anyone\'s.');
   },
 };
 
 const joris: NpcDef = {
   id: 'joris',
-  name: 'Smid Joris',
+  name: 'Blacksmith Joris',
   look: 'joris',
   col: 9,
   row: 5,
   hasNews: () => progress.has('brem_quest') && !progress.has('got_club'),
   talk: () => {
-    if (!progress.has('brem_quest')) return say('Hm? Ik heb het druk. Ga eerst maar eens bij Oma Brem langs, ze zocht je.');
+    if (!progress.has('brem_quest')) {
+      return say('Hm? I\'m busy right now. Go see Gran Brem first — she was looking for you.');
+    }
     if (!progress.has('got_club')) {
       return {
         lines: [
-          'Dus Oma Brem stuurt je naar het noorden... Dan heb je dit nodig.',
-          'Mijn beste Botknots! Zwaar, maar eerlijk.',
-          'Houd [Spatie] ingedrukt om hem op te laden. Hoe vaker je hem gebruikt, hoe sterker hij wordt.',
+          'So Gran Brem is sending you north... Then you\'ll need this.',
+          'My finest Bone Club! Heavy, honest, and built to last.',
+          'Hold [Space] to charge your swing. The more you fight with it, the stronger your Bone Club becomes.',
         ],
         onEnd: () => progress.set('got_club'),
       };
     }
-    return say('Breng hem heel terug, hè. Of in elk geval de meeste stukken.');
+    return say('Bring it back in one piece, alright? Or at least most of the pieces.');
   },
 };
 
 const lies: NpcDef = {
   id: 'lies',
-  name: 'Kruidenvrouw Lies',
+  name: 'Herbalist Lies',
   look: 'lies',
   col: 12,
   row: 16,
@@ -161,18 +165,18 @@ const lies: NpcDef = {
     if (!progress.has('lies_gift')) {
       return {
         lines: [
-          'Ga je op reis? Neem wat kruiden mee uit mijn tuin.',
-          'Met As en Was maak je een Vuurbal [1], met Wortel en Water een Genezing [2].',
-          'En vergeet Goudvis niet: druk op [E] en ze snuffelt verborgen ingrediënten op!',
+          'Heading out on a journey? Take a handful of alchemy herbs from my garden.',
+          'Mix Ash and Wax for a Fireball [1], or Root and Water to cast Heal [2].',
+          'And don\'t forget Goudvis: press [E] and she\'ll sniff out hidden ingredients!',
         ],
         onEnd: () => {
           progress.set('lies_gift');
           host.addIngredients({ ash: 1, wax: 1, root: 1, water: 1 });
-          host.floatText(host.hero.x, host.hero.y - 18, '+1 VAN ELK KRUID', '#8cf295');
+          host.floatText(host.hero.x, host.hero.y - 18, '+1 OF EACH HERB', '#8cf295');
         },
       };
     }
-    return say('Mijn tuin bloeit al weken niet meer... Breng de zon terug, wil je?');
+    return say('My garden hasn\'t bloomed in weeks... Please bring back the sun.');
   },
 };
 
@@ -182,21 +186,25 @@ const pim: NpcDef = {
   look: 'pim',
   col: 20,
   row: 19,
-  talk: () => say('Goudvis is een kat! Waarom heet ze dan Goudvis?', '...Ik vind het een rare naam. Maar wel een goede kat.'),
+  talk: () =>
+    say(
+      'Goudvis is a cat! Why is she named Goudvis — like a goldfish?',
+      '...Weird name. Still a really good cat, though.',
+    ),
 };
 
 const bas: NpcDef = {
   id: 'bas',
-  name: 'Visser Bas',
+  name: 'Fisher Bas',
   look: 'bas',
   col: 25,
   row: 14,
-  talk: () => say('De vijver is \'s ochtends al bevroren. Midden in de zomer! Dat heb ik nog nooit meegemaakt.'),
+  talk: () => say('The pond froze over this morning. In the middle of summer! I\'ve never seen anything like it.'),
 };
 
-const KLAVERHOEVE: VillageDef = {
+const CLOVERSTEAD: VillageDef = {
   id: 'village_home',
-  name: 'Klaverhoeve',
+  name: 'Cloverstead',
   theme: 'green',
   cols: 32,
   rows: 24,
@@ -223,13 +231,16 @@ const KLAVERHOEVE: VillageDef = {
       style: 'red',
       interior: {
         id: 'brem_house',
-        name: 'Huis van Oma Brem',
+        name: 'Gran Brem\'s Cottage',
         floor: 'tile-wood',
         props: [
           { tex: 'prop-hearth', col: 2.5, row: 2, solid: true, anim: 'hearth-burn' },
           {
             tex: 'prop-shelf', col: 11, row: 1, solid: true,
-            readable: { title: 'Oud boek', lines: ['"De Zonnesteen werd gesmeed toen Evermore nog jong was. Zolang hij heel is, blijft het land warm."'] },
+            readable: {
+              title: 'Old Book',
+              lines: ['"The Sunstone was forged when Evermore was young. So long as it stays whole, the land remains warm."'],
+            },
           },
           { tex: 'prop-bed', col: 12, row: 5, solid: true },
           { tex: 'prop-rug', col: 6.5, row: 7 },
@@ -245,7 +256,7 @@ const KLAVERHOEVE: VillageDef = {
       style: 'blue',
       interior: {
         id: 'smithy',
-        name: 'Smederij van Joris',
+        name: 'Joris\'s Smithy',
         floor: 'tile-stonefloor',
         props: [
           { tex: 'prop-hearth', col: 2.5, row: 2, solid: true, anim: 'hearth-burn' },
@@ -254,7 +265,10 @@ const KLAVERHOEVE: VillageDef = {
           { tex: 'prop-barrel', col: 12, row: 3, solid: true },
           {
             tex: 'prop-shelf', col: 8.5, row: 1, solid: true,
-            readable: { title: 'Wapenrek', lines: ['Hamers, tangen en een rij onafgemaakte knotsen. Joris\' beste werk ligt er niet meer bij.'] },
+            readable: {
+              title: 'Weapon Rack',
+              lines: ['Hammers, tongs, and a row of half-finished clubs. Joris\'s finest piece is no longer here.'],
+            },
           },
         ],
         npcs: [joris],
@@ -266,13 +280,16 @@ const KLAVERHOEVE: VillageDef = {
       style: 'green',
       interior: {
         id: 'pim_house',
-        name: 'Huis van Pim',
+        name: 'Pim\'s House',
         floor: 'tile-wood',
         props: [
           { tex: 'prop-bed', col: 2, row: 4, solid: true },
           {
             tex: 'prop-shelf', col: 11, row: 1, solid: true,
-            readable: { title: 'Kinderboek', lines: ['"De Kat Die Goud Vond". Op de kaft staat een zwart-witte kat met een gouden vis in haar bek.'] },
+            readable: {
+              title: 'Storybook',
+              lines: ['"The Cat Who Found Gold". On the cover sits a tuxedo cat holding a golden fish in her mouth.'],
+            },
           },
           { tex: 'prop-table', col: 7, row: 5, solid: true },
           { tex: 'prop-plant', col: 12, row: 8, solid: true },
@@ -289,7 +306,7 @@ const KLAVERHOEVE: VillageDef = {
     { tex: 'prop-barrel', col: 25.5, row: 10, solid: true },
     {
       tex: 'prop-sign', col: 18, row: 3, solid: true,
-      readable: { title: 'Wegwijzer', lines: ['Noord: Prehistoria-Dal. Pas op voor wilde zwijnen!'] },
+      readable: { title: 'Signpost', lines: ['North: Prehistoria Valley. Watch out for charging boars!'] },
     },
   ],
   exit: {
@@ -302,8 +319,8 @@ const KLAVERHOEVE: VillageDef = {
     isOpen: () => progress.has('brem_quest') && progress.has('got_club'),
     lockedText: () =>
       !progress.has('brem_quest')
-        ? 'Oma Brem wil je eerst spreken. Ze woont in het huis met het rode dak.'
-        : 'Je hebt een wapen nodig. Smid Joris woont in het huis met het blauwe dak.',
+        ? 'Gran Brem wants to see you first. She lives in the red-roofed cottage.'
+        : 'You need a weapon before heading north. Blacksmith Joris lives in the blue-roofed house.',
   },
   heroSpawn: { col: 16, row: 21 },
   dogSpawn: { col: 14, row: 21 },
@@ -311,22 +328,22 @@ const KLAVERHOEVE: VillageDef = {
     { col: 5, row: 15, ingredient: 'root' },
     { col: 21, row: 5, ingredient: 'ash' },
   ],
-  intro: 'KLAVERHOEVE — Je dorp. De zon is vreemd koud vandaag... Oma Brem zocht je. Praat met mensen met [E].',
+  intro: 'CLOVERSTEAD — Your home village. The sun feels strangely cold today... Gran Brem was asking for you. Press [E] to talk.',
   objective: () =>
     !progress.has('brem_quest')
-      ? 'Praat met Oma Brem (rood dak)'
+      ? 'Visit Gran Brem (red roof)'
       : !progress.has('got_club')
-        ? 'Haal je wapen bij Smid Joris'
-        : 'Ga naar het noorden',
+        ? 'Get club from Joris (blue)'
+        : 'Head north to Valley',
 };
 
 // =====================================================================
-// 2. MOSGROND — after the Spinnenburcht
+// 2. MOSSVALE — after emerging north from the Spider Lair
 // =====================================================================
 
 const ida: NpcDef = {
   id: 'ida',
-  name: 'Burgemeester Ida',
+  name: 'Mayor Ida',
   look: 'ida',
   col: 13,
   row: 18,
@@ -335,53 +352,55 @@ const ida: NpcDef = {
     if (!progress.has('ida_quest')) {
       return {
         lines: [
-          'Jij hebt Thraxx verslagen? De webben rond ons dorp zijn ineens verdwenen!',
-          'Mosgrond staat bij je in het krijt. Maar je zoekt de weg naar het noorden, nietwaar?',
-          'Die loopt onder de oude kapel door: het Schemergewelf. Daar is het zo donker dat je je eigen hand niet ziet.',
-          'Koster Ward heeft een lantaarn. Je vindt hem in de kapel met het paarse dak.',
+          'You defeated Thraxx inside the cavern? The giant webs around our village vanished all at once!',
+          'Mossvale owes you everything. You\'re heading further north, aren\'t you?',
+          'The road north runs beneath our old chapel: the Twilight Crypt. It is so dark down there you can\'t see your own hand.',
+          'Sexton Ward keeps a lantern. You\'ll find him inside the purple-roofed chapel.',
         ],
         onEnd: () => progress.set('ida_quest'),
       };
     }
-    if (!progress.has('got_lantern')) return say('Koster Ward is in de kapel. Ga gerust naar binnen.');
-    return say('Moge het licht je beschermen, reiziger.');
+    if (!progress.has('got_lantern')) return say('Sexton Ward is inside the chapel. Step right in.');
+    return say('May the firelight watch over you, traveler.');
   },
 };
 
 const ward: NpcDef = {
   id: 'ward',
-  name: 'Koster Ward',
+  name: 'Sexton Ward',
   look: 'ward',
   col: 6.5,
   row: 4,
   hasNews: () => progress.has('ida_quest') && !progress.has('got_lantern'),
   talk: () => {
-    if (!progress.has('ida_quest')) return say('De kapel is open voor wie rust zoekt. Spreek eerst met burgemeester Ida.');
+    if (!progress.has('ida_quest')) {
+      return say('The chapel is open to all who seek peace. Speak with Mayor Ida first.');
+    }
     if (!progress.has('got_lantern')) {
       return {
         lines: [
-          'Je wilt het Schemergewelf in? Dan neem je deze lantaarn mee.',
-          'Maar let op: de olie raakt op. Bij een brandende vuurschaal vul je hem weer bij.',
-          'De schimmen daar beneden zijn ontastbaar in het donker. Alleen vuurlicht maakt ze kwetsbaar.',
-          'Steek alle vier de vuurschalen aan, dan vind je de uitgang naar het noorden.',
+          'Heading down into the Twilight Crypt? Then take this lantern.',
+          'Be careful: its oil slowly burns down. Stand near any lit brazier to refill it.',
+          'The wraiths below cannot be harmed in darkness. Only firelight makes them solid.',
+          'Light all four braziers to unseal the northern stairs out of the crypt.',
         ],
         onEnd: () => progress.set('got_lantern'),
       };
     }
-    return say('De ingang van het gewelf is de stenen trap ten oosten van de kapel.');
+    return say('The stone stairs down into the crypt lie just east of the chapel.');
   },
 };
 
 const mina: NpcDef = {
   id: 'mina',
-  name: 'Waardin Mina',
+  name: 'Innkeeper Mina',
   look: 'mina',
   col: 10,
   row: 4,
   talk: () =>
     say(
-      'Welkom in Het Groene Mos! Warm je op bij het vuur.',
-      'Men zegt dat de Zonnesteen in vijf scherven over het Vorstmeer verspreid ligt. Maar wie gaat er nou naar het Vorstmeer?',
+      'Welcome to The Green Moss Inn! Warm up by the hearth.',
+      'They say the five shards of the Sunstone lie scattered across Frost Lake. Who on earth would brave that ice?',
     ),
 };
 
@@ -391,18 +410,18 @@ const gerrit: NpcDef = {
   look: 'web',
   col: 9,
   row: 10,
-  talk: () => say('Ik heb drie dagen in een spinnenweb vastgezeten. Drie dagen! Ik plak nog steeds een beetje.'),
+  talk: () => say('I was stuck in spider silk for three days. Three whole days! I\'m still a little sticky.'),
 };
 
-const MOSGROND: VillageDef = {
+const MOSSVALE: VillageDef = {
   id: 'village_moss',
-  name: 'Mosgrond',
+  name: 'Mossvale',
   theme: 'moss',
   cols: 32,
   rows: 24,
   layout: new GridBuilder(32, 24, '.')
     .border('T')
-    .rect(15, 8, 16, 21, ',')
+    .rect(15, 8, 16, 23, ',')
     .rect(4, 12, 27, 13, ',')
     .rect(26, 7, 27, 11, ',')
     .set(4, 4, 'T')
@@ -420,13 +439,16 @@ const MOSGROND: VillageDef = {
       style: 'chapel',
       interior: {
         id: 'chapel',
-        name: 'De oude kapel',
+        name: 'The Old Chapel',
         floor: 'tile-stonefloor',
         props: [
           { tex: 'prop-altar-small', col: 6.5, row: 2, solid: true },
           {
             tex: 'prop-shelf', col: 2, row: 1, solid: true,
-            readable: { title: 'Gebedenboek', lines: ['"Zolang er vuur brandt in het gewelf, kan de duisternis niet binnenkomen."'] },
+            readable: {
+              title: 'Prayer Book',
+              lines: ['"So long as fire burns within the crypt, shadow cannot claim the road north."'],
+            },
           },
           { tex: 'prop-shelf', col: 11, row: 1, solid: true },
           { tex: 'prop-plant', col: 1, row: 8, solid: true },
@@ -441,7 +463,7 @@ const MOSGROND: VillageDef = {
       style: 'moss',
       interior: {
         id: 'inn',
-        name: 'Herberg Het Groene Mos',
+        name: 'The Green Moss Inn',
         floor: 'tile-wood',
         props: [
           { tex: 'prop-counter', col: 6.5, row: 3, solid: true },
@@ -460,14 +482,14 @@ const MOSGROND: VillageDef = {
       style: 'red',
       interior: {
         id: 'mayor_house',
-        name: 'Huis van de burgemeester',
+        name: 'Mayor\'s House',
         floor: 'tile-wood',
         props: [
           {
             tex: 'prop-shelf', col: 3, row: 1, solid: true,
             readable: {
-              title: 'Kroniek van Mosgrond',
-              lines: ['"Het Schemergewelf was ooit de voorraadkamer van de zonnepriesters. Zij bewaarden daar het vuur voor de lange winter."'],
+              title: 'Chronicle of Mossvale',
+              lines: ['"The Twilight Crypt was once the vault of the Sun Priests, where sacred embers were kept for the long winter."'],
             },
           },
           { tex: 'prop-table', col: 7, row: 5, solid: true },
@@ -488,7 +510,7 @@ const MOSGROND: VillageDef = {
     { tex: 'prop-barrel', col: 10, row: 16, solid: true },
     {
       tex: 'prop-sign', col: 24, row: 11, solid: true,
-      readable: { title: 'Bord', lines: ['Oost: Ingang Schemergewelf. ALLEEN MET LICHT BETREDEN!'] },
+      readable: { title: 'Sign', lines: ['East: Twilight Crypt stairs. DO NOT ENTER WITHOUT LIGHT!'] },
     },
   ],
   exit: {
@@ -500,8 +522,8 @@ const MOSGROND: VillageDef = {
     isOpen: () => progress.has('got_lantern'),
     lockedText: () =>
       !progress.has('ida_quest')
-        ? 'Een stenen trap naar beneden... het is er pikdonker. Misschien weet iemand in het dorp meer.'
-        : 'Zonder lantaarn kom je daar niet ver. Koster Ward is in de kapel.',
+        ? 'Stone stairs descending into pitch darkness... Someone in town must know more.'
+        : 'You won\'t get far without a lantern. Sexton Ward is inside the chapel.',
   },
   heroSpawn: { col: 16, row: 21 },
   dogSpawn: { col: 14, row: 21 },
@@ -509,22 +531,22 @@ const MOSGROND: VillageDef = {
     { col: 5, row: 8, ingredient: 'wax' },
     { col: 27, row: 20, ingredient: 'water' },
   ],
-  intro: 'MOSGROND — Een dorp dat jarenlang in de webben van Thraxx gevangen zat. De mensen kijken je dankbaar aan.',
+  intro: 'MOSSVALE — Emerging from the Spider Lair, you reach a quiet village newly freed from Thraxx\'s webs.',
   objective: () =>
     !progress.has('ida_quest')
-      ? 'Praat met burgemeester Ida'
+      ? 'Talk to Mayor Ida'
       : !progress.has('got_lantern')
-        ? 'Haal de lantaarn (kapel)'
-        : 'Ga het Schemergewelf in (oost)',
+        ? 'Get lantern (Chapel)'
+        : 'Enter Twilight Crypt (E)',
 };
 
 // =====================================================================
-// 3. RIJPDAL — the snow village before the Vorstmeer
+// 3. FROSTHOLLOW — the snow village before Frost Lake
 // =====================================================================
 
 const olaf: NpcDef = {
   id: 'olaf',
-  name: 'IJsvisser Olaf',
+  name: 'Ice Fisher Olaf',
   look: 'olaf',
   col: 22,
   row: 15,
@@ -533,20 +555,20 @@ const olaf: NpcDef = {
     if (!progress.has('olaf_tip')) {
       return {
         lines: [
-          'Op weg naar het Vorstmeer? Dan moet je dit weten.',
-          'Op het gewone meerijs glij je door — stuur op tijd bij, anders lig je zo in een wak.',
-          'Het dunne ijs kraakt onder jou, maar een lichte kat als Goudvis loopt er zo overheen. Wissel met [Tab]!',
+          'Heading out onto Frost Lake? Listen up.',
+          'Solid lake ice is slick — steer early or you\'ll slide straight into open water.',
+          'Thin ice cracks beneath your boots, but a light cat like Goudvis trots right across. Switch with [Tab]!',
         ],
         onEnd: () => progress.set('olaf_tip'),
       };
     }
-    return say('Het ijs is dit jaar dikker dan ooit. En kouder.');
+    return say('The ice is thicker this year than ever before. And twice as bitter.');
   },
 };
 
 const vera: NpcDef = {
   id: 'vera',
-  name: 'Ziener Vera',
+  name: 'Seer Vera',
   look: 'vera',
   col: 9.5,
   row: 4,
@@ -555,16 +577,16 @@ const vera: NpcDef = {
     if (!progress.has('vera_told')) {
       return {
         lines: [
-          'Ik zag je komen, samen met je kat met de vreemde naam.',
-          'In mijn glazen bol zie ik vijf lichtpuntjes op het Vorstmeer: de scherven van de Zonnesteen.',
-          'Twee liggen op eilandjes van dun ijs. Alleen Goudvis kan ze halen.',
-          'Breng ze samen naar het Zonnealtaar achter de ijspoort. Dan keert de zon terug.',
-          'Ga nu. Het pad naar het meer ligt in het noorden.',
+          'I saw you coming, along with your cat of the curious name.',
+          'In my crystal ball shine five golden sparks on Frost Lake: the shards of the Sunstone.',
+          'Two rest on islets ringed by thin ice. Only Goudvis can reach them.',
+          'Bring all five to the Sun Altar beyond the ice gate, and the sun will return.',
+          'Go now. The snow trail to the lake opens to the north.',
         ],
         onEnd: () => progress.set('vera_told'),
       };
     }
-    return say('De scherven roepen je. Ik hoor ze zingen in de vorst.');
+    return say('The shards are calling to you. I can hear them singing in the frost.');
   },
 };
 
@@ -574,18 +596,18 @@ const fien: NpcDef = {
   look: 'sled',
   col: 12,
   row: 17,
-  talk: () => say('Ik wil sleeën, maar de heuvel is te glad. Zelfs voor een slee!'),
+  talk: () => say('I want to go sledding, but the hill is too slippery — even for a sled!'),
 };
 
-const RIJPDAL: VillageDef = {
+const FROSTHOLLOW: VillageDef = {
   id: 'village_snow',
-  name: 'Rijpdal',
+  name: 'Frosthollow',
   theme: 'snow',
   cols: 32,
   rows: 24,
   layout: new GridBuilder(32, 24, '.')
     .border('T')
-    .rect(15, 0, 16, 21, ',')
+    .rect(15, 0, 16, 23, ',')
     .rect(3, 12, 28, 13, ',')
     .rect(20, 16, 26, 20, 'i')
     .set(4, 4, 'T')
@@ -601,16 +623,19 @@ const RIJPDAL: VillageDef = {
       style: 'snowblue',
       interior: {
         id: 'vera_house',
-        name: 'Huis van Ziener Vera',
+        name: 'Seer Vera\'s Home',
         floor: 'tile-wood',
         props: [
           {
             tex: 'prop-crystalball', col: 6.5, row: 4, solid: true,
-            readable: { title: 'Glazen bol', lines: ['In de bol dwarrelt sneeuw rond vijf kleine, gouden zonnetjes.'] },
+            readable: { title: 'Crystal Ball', lines: ['Snow swirls inside the glass around five tiny golden suns.'] },
           },
           {
             tex: 'prop-shelf', col: 2, row: 1, solid: true,
-            readable: { title: 'Sterrenkaart', lines: ['Een oude kaart van de hemel. Bij het sterrenbeeld "De Kat" staat in kleine letters: "zij die het verloren goud vindt".'] },
+            readable: {
+              title: 'Star Chart',
+              lines: ['An ancient sky map. Beside "The Cat" constellation, small ink reads: "she who finds the lost gold."'],
+            },
           },
           { tex: 'prop-rug', col: 6.5, row: 7 },
           { tex: 'prop-plant', col: 12, row: 8, solid: true },
@@ -625,13 +650,13 @@ const RIJPDAL: VillageDef = {
       style: 'snow',
       interior: {
         id: 'olaf_hut',
-        name: 'Hut van Olaf',
+        name: 'Olaf\'s Cabin',
         floor: 'tile-wood',
         props: [
           { tex: 'prop-hearth', col: 2.5, row: 2, solid: true, anim: 'hearth-burn' },
           {
             tex: 'prop-shelf', col: 10, row: 1, solid: true,
-            readable: { title: 'Visserslogboek', lines: ['"Dag 41. Weer niets gevangen. Zelfs de vissen lijken te bevriezen."'] },
+            readable: { title: 'Fishing Log', lines: ['"Day 41. Nothing caught again. Even the fish seem frozen solid."'] },
           },
           { tex: 'prop-barrel', col: 12, row: 3, solid: true },
           { tex: 'prop-table', col: 6.5, row: 5, solid: true },
@@ -645,7 +670,7 @@ const RIJPDAL: VillageDef = {
       style: 'snow',
       interior: {
         id: 'fien_house',
-        name: 'Huis van Fien',
+        name: 'Fien\'s House',
         floor: 'tile-wood',
         props: [
           { tex: 'prop-bed', col: 2, row: 4, solid: true },
@@ -664,7 +689,7 @@ const RIJPDAL: VillageDef = {
     { tex: 'prop-barrel', col: 26, row: 10, solid: true },
     {
       tex: 'prop-sign', col: 18, row: 3, solid: true,
-      readable: { title: 'Wegwijzer', lines: ['Noord: het Vorstmeer. Dun ijs! Niet betreden zonder kat.'] },
+      readable: { title: 'Signpost', lines: ['North: Frost Lake. Thin ice ahead — do not enter without a cat.'] },
     },
   ],
   exit: {
@@ -675,7 +700,7 @@ const RIJPDAL: VillageDef = {
     target: 'frost_lake',
     gate: [{ col: 15, row: 2 }, { col: 16, row: 2 }],
     isOpen: () => progress.has('vera_told'),
-    lockedText: () => 'Een ijzige wind blaast van het meer. Ziener Vera wil je eerst spreken — haar huis heeft een blauw dak.',
+    lockedText: () => 'An icy gale howls from the lake. Seer Vera wants to speak with you first — look for the blue roof.',
   },
   heroSpawn: { col: 16, row: 21 },
   dogSpawn: { col: 14, row: 21 },
@@ -683,14 +708,14 @@ const RIJPDAL: VillageDef = {
     { col: 5, row: 16, ingredient: 'ash' },
     { col: 27, row: 7, ingredient: 'root' },
   ],
-  intro: 'RIJPDAL — Het laatste dorp voor het Vorstmeer. Alles is wit, en de kou bijt in je wangen.',
-  objective: () => (!progress.has('vera_told') ? 'Bezoek Ziener Vera (blauw dak)' : 'Ga naar het Vorstmeer (noord)'),
+  intro: 'FROSTHOLLOW — Emerging from the crypt stairs into biting snow. The final village before Frost Lake.',
+  objective: () => (!progress.has('vera_told') ? 'Visit Seer Vera (blue)' : 'Head north to Frost Lake'),
 };
 
 export const VILLAGES: Record<VillageId, VillageDef> = {
-  village_home: KLAVERHOEVE,
-  village_moss: MOSGROND,
-  village_snow: RIJPDAL,
+  village_home: CLOVERSTEAD,
+  village_moss: MOSSVALE,
+  village_snow: FROSTHOLLOW,
 };
 
 export function isVillageId(zone: ZoneId): zone is VillageId {

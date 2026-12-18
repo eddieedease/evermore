@@ -5,21 +5,21 @@ import { FONT_HEADING, FONT_UI, pixelText } from '../ui/fonts';
 import { useUiCamera } from '../ui/display';
 
 const DOG_STATE_LABELS: Record<DogState, string> = {
-  follow: 'Volgt je',
-  sniff: 'Snuffelt!',
-  dig: 'Graaft!',
-  attack: 'Valt aan!',
-  controlled: 'Actief',
+  follow: 'Following',
+  sniff: 'Sniffing!',
+  dig: 'Digging!',
+  attack: 'Attacking!',
+  controlled: 'Active',
 };
 
 const CONTROLS: Array<[string, string]> = [
-  ['WASD / Pijltjes', 'Lopen'],
-  ['Spatie (vasthouden)', 'Aanvallen / opladen'],
-  ['E', 'Praten · Lezen · Snuffelen'],
-  ['Tab', 'Wissel speler / Goudvis'],
-  ['1 / 2', 'Vuurbal / Genezing'],
-  ['P / Esc', 'Pauze'],
-  ['F / M', 'Volledig scherm / Geluid'],
+  ['WASD / Arrows', 'Move'],
+  ['Space (hold)', 'Attack / charge'],
+  ['E', 'Talk · Read · Sniff'],
+  ['Tab', 'Switch Hero / Goudvis'],
+  ['1 / 2', 'Fireball / Heal'],
+  ['P / Esc', 'Pause'],
+  ['F / M', 'Fullscreen / Audio'],
 ];
 
 export interface HudMessage {
@@ -35,7 +35,10 @@ interface PauseBtn {
   action: () => void;
 }
 
-const DIALOG_W = 420;
+const DIALOG_W = 544;
+const PARTY_BAR_W = 104;
+const WEAPON_BAR_W = 72;
+const BOSS_BAR_W = 396;
 
 const txt = (
   color: string,
@@ -135,56 +138,56 @@ export class HudScene extends Phaser.Scene {
   }
 
   private buildPartyPanel(): void {
-    // Compact panel sized for the 8px pixel font (1 font pixel = 1 canvas pixel)
+    // Crisp 16px pixel-font HUD panel (exact 2x font-pixel grid)
     const x = 6;
     const y = 6;
-    const w = 156;
-    const right = x + w - 4;
-    const barX = x + 28;
-    const barW = 82;
+    const w = 224;
+    const h = 92;
+    const right = x + w - 6;
+    const barX = x + 36;
 
-    const bg = this.add.rectangle(x, y, w, 60, 0x0f1621, 0.86).setOrigin(0);
+    const bg = this.add.rectangle(x, y, w, h, 0x0f1621, 0.88).setOrigin(0);
     bg.setStrokeStyle(1, 0x4b627d, 0.95);
 
     // Hero row
-    this.heroActiveRing = this.add.rectangle(x + 4, y + 4, 20, 24, 0x263d54, 0.72).setOrigin(0);
+    this.heroActiveRing = this.add.rectangle(x + 5, y + 5, 26, 28, 0x263d54, 0.72).setOrigin(0);
     this.heroActiveRing.setStrokeStyle(1, 0xffe066, 1);
-    this.add.image(x + 14, y + 16, 'hero', 0);
+    this.add.image(x + 18, y + 19, 'hero', 0).setScale(1.2);
 
-    this.levelText = this.add.text(barX, y + 3, 'SPELER  Lv.1', txt('#f2f6fc'));
+    this.levelText = this.add.text(barX, y + 2, 'HERO  Lv.1', txt('#f2f6fc'));
 
-    this.add.rectangle(barX, y + 13, barW, 4, 0x25303d).setOrigin(0);
-    this.heroHpBar = this.add.rectangle(barX, y + 13, barW, 4, 0x49c964).setOrigin(0);
-    this.heroHpText = this.add.text(right, y + 11, '100/100', txt('#d8f5de')).setOrigin(1, 0);
+    this.add.rectangle(barX, y + 20, PARTY_BAR_W, 5, 0x25303d).setOrigin(0);
+    this.heroHpBar = this.add.rectangle(barX, y + 20, PARTY_BAR_W, 5, 0x49c964).setOrigin(0);
+    this.heroHpText = this.add.text(right, y + 14, '100/100', txt('#d8f5de')).setOrigin(1, 0);
 
-    this.add.rectangle(barX, y + 20, barW, 3, 0x25303d).setOrigin(0);
-    this.staminaBar = this.add.rectangle(barX, y + 20, barW, 3, 0xffd24c).setOrigin(0);
-    this.staminaText = this.add.text(right, y + 18, '100%', txt('#ffe89a')).setOrigin(1, 0);
+    this.add.rectangle(barX, y + 29, PARTY_BAR_W, 4, 0x25303d).setOrigin(0);
+    this.staminaBar = this.add.rectangle(barX, y + 29, PARTY_BAR_W, 4, 0xffd24c).setOrigin(0);
+    this.staminaText = this.add.text(right, y + 26, '100%', txt('#ffe89a')).setOrigin(1, 0);
 
     // Weapon row
-    this.add.image(x + 14, y + 33, 'weapon-club').setScale(0.75);
-    this.weaponText = this.add.text(barX, y + 28, 'Botknots Lv.1', txt('#9ee7ff'));
-    this.add.rectangle(x + 96, y + 30, 56, 3, 0x222d3b).setOrigin(0);
-    this.weaponBar = this.add.rectangle(x + 96, y + 30, 0, 3, 0x5cecff).setOrigin(0);
+    this.add.image(x + 18, y + 46, 'weapon-club');
+    this.weaponText = this.add.text(barX, y + 39, 'Bone Club Lv.1', txt('#9ee7ff'));
+    this.add.rectangle(right - WEAPON_BAR_W, y + 46, WEAPON_BAR_W, 4, 0x222d3b).setOrigin(0);
+    this.weaponBar = this.add.rectangle(right - WEAPON_BAR_W, y + 46, 0, 4, 0x5cecff).setOrigin(0);
 
     // Goudvis row
-    this.dogActiveRing = this.add.rectangle(x + 4, y + 37, 20, 19, 0x263d54, 0.45).setOrigin(0);
+    this.dogActiveRing = this.add.rectangle(x + 5, y + 58, 26, 27, 0x263d54, 0.45).setOrigin(0);
     this.dogActiveRing.setStrokeStyle(1, 0x5c728a, 0.8);
-    this.add.image(x + 14, y + 46, 'dog', 0);
+    this.add.image(x + 18, y + 71, 'dog', 0).setScale(1.25);
 
-    this.dogStateText = this.add.text(barX, y + 38, 'GOUDVIS · Volgt je', txt('#edf2fa'));
-    this.add.rectangle(barX, y + 49, barW, 4, 0x25303d).setOrigin(0);
-    this.dogHpBar = this.add.rectangle(barX, y + 49, barW, 4, 0xe89c46).setOrigin(0);
-    this.dogHpText = this.add.text(right, y + 47, '60/60', txt('#fce5c5')).setOrigin(1, 0);
+    this.dogStateText = this.add.text(barX, y + 57, 'GOUDVIS · Following', txt('#edf2fa'));
+    this.add.rectangle(barX, y + 76, PARTY_BAR_W, 5, 0x25303d).setOrigin(0);
+    this.dogHpBar = this.add.rectangle(barX, y + 76, PARTY_BAR_W, 5, 0xe89c46).setOrigin(0);
+    this.dogHpText = this.add.text(right, y + 71, '60/60', txt('#fce5c5')).setOrigin(1, 0);
   }
 
   private buildPauseButton(): void {
     const cx = 320;
-    const cy = 13;
-    const bg = this.add.rectangle(cx, cy, 44, 14, 0x101824, 0.86);
+    const cy = 17;
+    const bg = this.add.rectangle(cx, cy, 68, 22, 0x101824, 0.88);
     bg.setStrokeStyle(1, 0x4b627d, 0.95);
     bg.setInteractive({ useHandCursor: true });
-    this.pauseBtnLabel = this.add.text(cx, cy, 'PAUZE', txt('#dce8f5')).setOrigin(0.5);
+    this.pauseBtnLabel = this.add.text(cx, cy, 'PAUSE', txt('#dce8f5')).setOrigin(0.5);
 
     bg.on('pointerover', () => bg.setStrokeStyle(1, 0xffe066, 1));
     bg.on('pointerout', () => bg.setStrokeStyle(1, 0x4b627d, 0.95));
@@ -194,16 +197,20 @@ export class HudScene extends Phaser.Scene {
     });
   }
 
-  /** "GOLF 2/5 · 4 OVER" badge under the pause button + big centred wave banner. */
+  /** "WAVE 2/5 · 4 LEFT" badge under the pause button + big centred wave banner. */
   private buildWaveUi(): void {
-    this.waveBg = this.add.rectangle(0, 0, 100, 13, 0x1c1026, 0.88);
+    this.waveBg = this.add.rectangle(0, 0, 148, 20, 0x1c1026, 0.9);
     this.waveBg.setStrokeStyle(1, 0xc792ff, 0.9);
     this.waveText = this.add.text(0, 0, '', txt('#e9d4ff')).setOrigin(0.5);
-    this.waveBadge = this.add.container(320, 31, [this.waveBg, this.waveText]);
+    this.waveBadge = this.add.container(320, 42, [this.waveBg, this.waveText]);
     this.waveBadge.setVisible(false);
 
-    this.bannerTitle = this.add.text(0, -8, '', txt('#ffe078', FONT_HEADING, { stroke: '#1a1008', strokeThickness: 3 })).setOrigin(0.5);
-    this.bannerSub = this.add.text(0, 10, '', txt('#e9d4ff', FONT_UI, { stroke: '#10101a', strokeThickness: 2 })).setOrigin(0.5);
+    this.bannerTitle = this.add
+      .text(0, -12, '', txt('#ffe078', FONT_HEADING, { stroke: '#1a1008', strokeThickness: 4 }))
+      .setOrigin(0.5);
+    this.bannerSub = this.add
+      .text(0, 14, '', txt('#e9d4ff', FONT_UI, { stroke: '#10101a', strokeThickness: 3 }))
+      .setOrigin(0.5);
     this.banner = this.add.container(320, 150, [this.bannerTitle, this.bannerSub]);
     this.banner.setDepth(300);
     this.banner.setAlpha(0);
@@ -214,7 +221,7 @@ export class HudScene extends Phaser.Scene {
     this.bannerSub.setText(payload.subtitle);
     this.tweens.killTweensOf(this.banner);
     this.banner.setAlpha(0);
-    this.banner.setScale(1.3);
+    this.banner.setScale(1.25);
     this.tweens.add({
       targets: this.banner,
       alpha: 1,
@@ -222,38 +229,41 @@ export class HudScene extends Phaser.Scene {
       duration: 220,
       ease: 'Back.easeOut',
       onComplete: () => {
-        this.tweens.add({ targets: this.banner, alpha: 0, delay: 1500, duration: 400 });
+        this.tweens.add({ targets: this.banner, alpha: 0, delay: 1600, duration: 400 });
       },
     });
   }
 
   private buildAlchemyPanel(): void {
-    const w = 132;
+    const w = 212;
+    const h = 92;
     const x = 640 - w - 6;
     const y = 6;
 
-    const bg = this.add.rectangle(x, y, w, 60, 0x0f1621, 0.86).setOrigin(0);
+    const bg = this.add.rectangle(x, y, w, h, 0x0f1621, 0.88).setOrigin(0);
     bg.setStrokeStyle(1, 0x4b627d, 0.95);
 
-    this.add.text(x + 5, y + 3, 'ALCHEMIE', txt('#9ecbff'));
-    this.invText = this.add.text(x + 5, y + 13, 'As:1  Was:1  Wor:1  Wat:1', txt('#eef3f8'));
-    this.spellFireText = this.add.text(x + 5, y + 23, '[1] Vuurbal (As+Was)', txt('#ffb469'));
-    this.spellHealText = this.add.text(x + 5, y + 32, '[2] Genezing (Wor+Wat)', txt('#8cf295'));
-    this.add.rectangle(x + 4, y + 43, w - 8, 1, 0x4b627d, 0.7).setOrigin(0);
-    this.objectiveText = this.add.text(x + 5, y + 47, '', txt('#e5d483'));
+    this.add.text(x + 7, y + 2, 'ALCHEMY', txt('#9ecbff'));
+    this.invText = this.add.text(x + 7, y + 18, 'Ash:1 Wax:1 Rt:1 Wt:1', txt('#eef3f8'));
+    this.spellFireText = this.add.text(x + 7, y + 34, '[1] Fireball (Ash+Wax)', txt('#ffb469'));
+    this.spellHealText = this.add.text(x + 7, y + 50, '[2] Heal (Root+Water)', txt('#8cf295'));
+    this.add.rectangle(x + 6, y + 69, w - 12, 1, 0x4b627d, 0.7).setOrigin(0);
+    this.objectiveText = this.add.text(x + 7, y + 73, '', txt('#e5d483'));
   }
 
   private buildBossBar(): void {
-    const bg = this.add.rectangle(0, 0, 300, 20, 0x160c1c, 0.9);
-    bg.setStrokeStyle(1, 0xa84e82, 0.95);
+    const bg = this.add.rectangle(0, 0, 416, 30, 0x160c1c, 0.92);
+    bg.setStrokeStyle(1.5, 0xa84e82, 0.95);
 
-    this.bossNameText = this.add.text(-145, -8, 'PANTSER-SPIN THRAXX', txt('#ffb8d0'));
-    this.bossStateBadge = this.add.text(145, -8, 'GEPANTSERD', txt('#b8c4d4')).setOrigin(1, 0);
+    this.bossNameText = this.add.text(-BOSS_BAR_W / 2, -13, 'ARMORED SPIDER THRAXX', txt('#ffb8d0'));
+    this.bossStateBadge = this.add
+      .text(BOSS_BAR_W / 2, -13, 'ARMORED', txt('#b8c4d4'))
+      .setOrigin(1, 0);
 
-    const barBg = this.add.rectangle(-145, 2, 290, 4, 0x2e172a).setOrigin(0);
-    this.bossHpBar = this.add.rectangle(-145, 2, 290, 4, 0xe63956).setOrigin(0);
+    const barBg = this.add.rectangle(-BOSS_BAR_W / 2, 5, BOSS_BAR_W, 6, 0x2e172a).setOrigin(0);
+    this.bossHpBar = this.add.rectangle(-BOSS_BAR_W / 2, 5, BOSS_BAR_W, 6, 0xe63956).setOrigin(0);
 
-    this.bossBarContainer = this.add.container(320, 384, [
+    this.bossBarContainer = this.add.container(320, 380, [
       bg,
       barBg,
       this.bossHpBar,
@@ -264,21 +274,21 @@ export class HudScene extends Phaser.Scene {
   }
 
   private buildDialogBox(): void {
-    this.dialogBg = this.add.rectangle(0, 0, DIALOG_W, 24, 0x101828, 0.95);
-    this.dialogBg.setStrokeStyle(1, 0xc9b47a, 0.95);
+    this.dialogBg = this.add.rectangle(0, 0, DIALOG_W, 44, 0x101828, 0.95);
+    this.dialogBg.setStrokeStyle(2, 0xc9b47a, 0.95);
 
     this.dialogText = this.add
       .text(0, 0, '', {
         ...txt('#f7f4e9'),
-        wordWrap: { width: DIALOG_W - 16 },
+        wordWrap: { width: DIALOG_W - 24 },
         align: 'center',
-        lineSpacing: 2,
+        lineSpacing: 3,
       })
       .setOrigin(0.5);
 
-    this.speakerBg = this.add.rectangle(0, 0, 60, 12, 0x2a1f12, 1).setOrigin(0, 0.5);
-    this.speakerBg.setStrokeStyle(1, 0xc9b47a, 0.95);
-    this.speakerText = this.add.text(5, 0, '', txt('#ffe078')).setOrigin(0, 0.5);
+    this.speakerBg = this.add.rectangle(0, 0, 80, 20, 0x2a1f12, 1).setOrigin(0, 0.5);
+    this.speakerBg.setStrokeStyle(1.5, 0xc9b47a, 0.95);
+    this.speakerText = this.add.text(8, 0, '', txt('#ffe078')).setOrigin(0, 0.5);
     this.speakerTag = this.add.container(0, 0, [this.speakerBg, this.speakerText]);
 
     this.dialogBox = this.add.container(320, 330, [this.dialogBg, this.dialogText, this.speakerTag]);
@@ -287,30 +297,30 @@ export class HudScene extends Phaser.Scene {
   }
 
   private buildPauseOverlay(): void {
-    const dimmer = this.add.rectangle(320, 200, 640, 400, 0x06090e, 0.72);
-    dimmer.setInteractive(); // Block clicks from passing through while paused
+    const dimmer = this.add.rectangle(320, 200, 640, 400, 0x06090e, 0.74);
+    dimmer.setInteractive();
 
-    const panel = this.add.rectangle(320, 200, 170, 176, 0x111a26, 0.96);
-    panel.setStrokeStyle(1, 0xd4b978, 1);
+    const panel = this.add.rectangle(320, 200, 268, 252, 0x111a26, 0.96);
+    panel.setStrokeStyle(2, 0xd4b978, 1);
 
-    const title = this.add.text(320, 128, 'GEPAUZEERD', txt('#ffe078', FONT_HEADING)).setOrigin(0.5);
+    const title = this.add.text(320, 100, 'PAUSED', txt('#ffe078', FONT_HEADING)).setOrigin(0.5);
 
     const items: Phaser.GameObjects.GameObject[] = [dimmer, panel, title];
 
     const specs: Array<{ label: string; action: () => void; tag?: 'fs' | 'sfx' }> = [
-      { label: 'HERVATTEN', action: () => this.setPaused(false) },
+      { label: 'RESUME', action: () => this.setPaused(false) },
       {
-        label: 'HERSTART HUIDIG VELD',
+        label: 'RESTART AREA',
         action: () => {
           this.setPaused(false);
           this.game.events.emit('request-restart-field');
         },
       },
-      { label: 'VOLLEDIG SCHERM', action: () => this.toggleFullscreen(), tag: 'fs' },
-      { label: 'GELUID', action: () => this.toggleAudio(), tag: 'sfx' },
-      { label: 'BESTURING', action: () => this.controlsOverlay.setVisible(true) },
+      { label: 'FULLSCREEN', action: () => this.toggleFullscreen(), tag: 'fs' },
+      { label: 'AUDIO', action: () => this.toggleAudio(), tag: 'sfx' },
+      { label: 'CONTROLS', action: () => this.controlsOverlay.setVisible(true) },
       {
-        label: 'TERUG NAAR HOOFDMENU',
+        label: 'MAIN MENU',
         action: () => {
           this.setPaused(false);
           this.scene.stop('GameScene');
@@ -320,8 +330,8 @@ export class HudScene extends Phaser.Scene {
     ];
 
     specs.forEach((spec, idx) => {
-      const y = 152 + idx * 19;
-      const bg = this.add.rectangle(320, y, 140, 15, 0x1a2838, 0.95);
+      const y = 138 + idx * 30;
+      const bg = this.add.rectangle(320, y, 224, 24, 0x1a2838, 0.95);
       bg.setStrokeStyle(1, 0x4c6680, 1);
       bg.setInteractive({ useHandCursor: true });
 
@@ -355,21 +365,21 @@ export class HudScene extends Phaser.Scene {
   }
 
   private buildControlsOverlay(): void {
-    const panel = this.add.rectangle(320, 200, 300, 150, 0x0d141e, 0.98);
-    panel.setStrokeStyle(1, 0xd4b978, 1);
+    const panel = this.add.rectangle(320, 200, 444, 244, 0x0d141e, 0.98);
+    panel.setStrokeStyle(2, 0xd4b978, 1);
     panel.setInteractive();
     panel.on('pointerdown', () => this.controlsOverlay.setVisible(false));
 
     const items: Phaser.GameObjects.GameObject[] = [
       panel,
-      this.add.text(320, 140, 'BESTURING', txt('#ffe078', FONT_HEADING)).setOrigin(0.5),
+      this.add.text(320, 102, 'CONTROLS', txt('#ffe078', FONT_HEADING)).setOrigin(0.5),
     ];
     CONTROLS.forEach(([key, what], i) => {
-      const y = 158 + i * 11;
-      items.push(this.add.text(270, y, key, txt('#9ee7ff')).setOrigin(1, 0));
-      items.push(this.add.text(278, y, what, txt('#e6eff8')));
+      const y = 130 + i * 21;
+      items.push(this.add.text(286, y, key, txt('#9ee7ff')).setOrigin(1, 0));
+      items.push(this.add.text(300, y, what, txt('#e6eff8')));
     });
-    items.push(this.add.text(320, 264, 'druk op een toets om terug te gaan', txt('#8ea3b8')).setOrigin(0.5));
+    items.push(this.add.text(320, 298, 'press any key to go back', txt('#8ea3b8')).setOrigin(0.5));
 
     this.controlsOverlay = this.add.container(0, 0, items);
     this.controlsOverlay.setDepth(600);
@@ -459,34 +469,34 @@ export class HudScene extends Phaser.Scene {
 
   private refreshLabels(): void {
     if (this.pauseBtnLabel) {
-      this.pauseBtnLabel.setText(this.paused ? 'VERDER' : 'PAUZE');
+      this.pauseBtnLabel.setText(this.paused ? 'RESUME' : 'PAUSE');
       this.pauseBtnLabel.setColor(this.paused ? '#ffe066' : '#dce8f5');
     }
     if (this.pauseFsText) {
-      this.pauseFsText.setText(`VOLLEDIG SCHERM: ${this.scale.isFullscreen ? 'AAN' : 'UIT'}`);
+      this.pauseFsText.setText(`FULLSCREEN: ${this.scale.isFullscreen ? 'ON' : 'OFF'}`);
     }
     if (this.pauseSfxText) {
-      this.pauseSfxText.setText(`GELUID: ${retroAudio.isMuted() ? 'UIT' : 'AAN'}`);
+      this.pauseSfxText.setText(`AUDIO: ${retroAudio.isMuted() ? 'OFF' : 'ON'}`);
     }
   }
 
   private onHudUpdate(state: HudState): void {
     const heroRatio = Phaser.Math.Clamp(state.heroHp / state.heroMaxHp, 0, 1);
-    this.heroHpBar.width = Math.round(82 * heroRatio);
+    this.heroHpBar.width = Math.round(PARTY_BAR_W * heroRatio);
     this.heroHpBar.fillColor = heroRatio < 0.3 ? 0xe64949 : 0x49c964;
     this.heroHpText.setText(`${state.heroHp}/${state.heroMaxHp}`);
 
     if (state.isCharging) {
-      this.staminaBar.width = Math.round(82 * state.chargeProgress);
+      this.staminaBar.width = Math.round(PARTY_BAR_W * state.chargeProgress);
       const colors = [0x62a8e5, 0xffd24c, 0x5cecff, 0xff5e3a];
       this.staminaBar.fillColor = colors[state.chargeLevel];
-      this.staminaText.setText(state.chargeLevel > 0 ? `CHG L${state.chargeLevel}` : 'LAADT');
+      this.staminaText.setText(state.chargeLevel > 0 ? `CHG L${state.chargeLevel}` : 'LOAD');
       this.staminaText.setColor(
         state.chargeLevel >= 3 ? '#ff926b' : state.chargeLevel === 2 ? '#7ef6ff' : '#ffe89a',
       );
     } else {
       const stamRatio = Phaser.Math.Clamp(state.stamina / 100, 0, 1);
-      this.staminaBar.width = Math.round(82 * stamRatio);
+      this.staminaBar.width = Math.round(PARTY_BAR_W * stamRatio);
       this.staminaBar.fillColor = state.stamina >= 85 ? 0xffd24c : 0x62a8e5;
       this.staminaText.setText(`${state.stamina}%`);
       this.staminaText.setColor('#ffe89a');
@@ -497,13 +507,13 @@ export class HudScene extends Phaser.Scene {
       isMaxWpn ? `${state.weaponName} MAX` : `${state.weaponName} Lv.${state.weaponLevel}`,
     );
     const wpnRatio = isMaxWpn ? 1 : Phaser.Math.Clamp(state.weaponXp / state.weaponXpToNext, 0, 1);
-    this.weaponBar.width = Math.round(56 * wpnRatio);
+    this.weaponBar.width = Math.round(WEAPON_BAR_W * wpnRatio);
     this.weaponBar.fillColor = isMaxWpn ? 0xff9248 : 0x5cecff;
 
-    this.levelText.setText(`SPELER  Lv.${state.level}`);
+    this.levelText.setText(`HERO  Lv.${state.level}`);
 
     const dogRatio = Phaser.Math.Clamp(state.dogHp / state.dogMaxHp, 0, 1);
-    this.dogHpBar.width = Math.round(82 * dogRatio);
+    this.dogHpBar.width = Math.round(PARTY_BAR_W * dogRatio);
     this.dogHpBar.fillColor = dogRatio < 0.3 ? 0xe64949 : 0xe89c46;
     this.dogHpText.setText(`${state.dogHp}/${state.dogMaxHp}`);
     this.dogStateText.setText(`GOUDVIS · ${DOG_STATE_LABELS[state.dogState]}`);
@@ -513,7 +523,7 @@ export class HudScene extends Phaser.Scene {
     this.dogActiveRing.setStrokeStyle(1, heroActive ? 0x5c728a : 0xffe066, heroActive ? 0.7 : 1);
 
     const inv = state.inventory;
-    this.invText.setText(`As:${inv.ash}  Was:${inv.wax}  Wor:${inv.root}  Wat:${inv.water}`);
+    this.invText.setText(`Ash:${inv.ash} Wax:${inv.wax} Rt:${inv.root} Wt:${inv.water}`);
     this.spellFireText.setAlpha(inv.ash >= 1 && inv.wax >= 1 ? 1 : 0.45);
     this.spellHealText.setAlpha(inv.root >= 1 && inv.water >= 1 ? 1 : 0.45);
 
@@ -523,17 +533,17 @@ export class HudScene extends Phaser.Scene {
     this.waveBadge.setVisible(!!state.waveText);
     if (state.waveText) {
       this.waveText.setText(state.waveText);
-      this.waveBg.setSize(Math.ceil(this.waveText.width) + 12, 13);
+      this.waveBg.setSize(Math.ceil(this.waveText.width) + 16, 20);
     }
     const showBoss = !!state.boss && !state.boss.defeated;
 
     this.bossBarContainer.setVisible(showBoss);
     if (showBoss && state.boss) {
       const ratio = Phaser.Math.Clamp(state.boss.hp / state.boss.maxHp, 0, 1);
-      this.bossHpBar.width = Math.round(290 * ratio);
+      this.bossHpBar.width = Math.round(BOSS_BAR_W * ratio);
       this.bossHpBar.fillColor = state.boss.chestOpen ? 0xff4070 : 0xb83757;
       this.bossNameText.setText(`${state.boss.name} (${state.boss.hp}/${state.boss.maxHp})`);
-      this.bossStateBadge.setText(state.boss.chestOpen ? 'BORSTKAS OPEN — SLA NU!' : 'GEPANTSERD');
+      this.bossStateBadge.setText(state.boss.chestOpen ? 'RIBCAGE OPEN — STRIKE!' : 'ARMORED');
       this.bossStateBadge.setColor(state.boss.chestOpen ? '#ffe066' : '#a9b5c7');
     }
     this.layoutDialog();
@@ -544,7 +554,7 @@ export class HudScene extends Phaser.Scene {
     this.speakerTag.setVisible(!!payload.speaker);
     if (payload.speaker) {
       this.speakerText.setText(payload.speaker);
-      this.speakerBg.setSize(Math.ceil(this.speakerText.width) + 10, 12);
+      this.speakerBg.setSize(Math.ceil(this.speakerText.width) + 16, 20);
     }
     this.layoutDialog();
     this.dialogBox.setVisible(true);
@@ -564,10 +574,10 @@ export class HudScene extends Phaser.Scene {
 
   /** Grow the box to fit the text and keep it above the boss bar. */
   private layoutDialog(): void {
-    const h = Math.max(20, Math.ceil(this.dialogText.height) + 12);
+    const h = Math.max(36, Math.ceil(this.dialogText.height) + 18);
     this.dialogBg.setSize(DIALOG_W, h);
-    const bottom = this.bossBarContainer.visible ? 370 : 394;
+    const bottom = this.bossBarContainer.visible ? 360 : 392;
     this.dialogBox.setY(Math.round(bottom - h / 2));
-    this.speakerTag.setPosition(-DIALOG_W / 2 + 4, Math.round(-h / 2) - 1);
+    this.speakerTag.setPosition(-DIALOG_W / 2 + 8, Math.round(-h / 2) - 4);
   }
 }

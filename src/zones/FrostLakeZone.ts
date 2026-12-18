@@ -56,9 +56,9 @@ export class FrostLakeZone implements ZoneController {
   public readonly heroFacing = 'up' as const;
   public readonly sniffSpots = FROST_SNIFF_SPOTS;
   public readonly introMessage =
-    'VORSTMEER: Op het ijs glij je door — stuur op tijd bij en kijk uit voor wakken! Dun ijs breekt onder jou, maar draagt de lichte Goudvis ([Tab]). Verzamel 5 Zonnescherven om de ijspoort te smelten.';
+    'FROST LAKE: You slide on lake ice — steer early and watch for open water! Thin ice breaks beneath you, but holds light-footed Goudvis ([Tab]). Gather all 5 Sun Shards to melt the ice gate.';
   public readonly deathMessage =
-    'Bevroren in het Vorstmeer... Druk op [R] om het opnieuw te proberen!';
+    'Frozen on Frost Lake... Press [R] to try again!';
 
   private readonly host: ZoneHost;
   private tiles: string[][] = [];
@@ -214,7 +214,7 @@ export class FrostLakeZone implements ZoneController {
       this.meltGate();
     } else {
       const n = this.shards.filter((s) => s.taken).length;
-      this.host.message(`De golven zijn verslagen! Verzamel nog ${this.shards.length - n} Zonnescherven om de poort te smelten.`, 4200);
+      this.host.message(`Waves cleared! Collect ${this.shards.length - n} more Sun Shards to melt the ice gate.`, 4200);
     }
   }
 
@@ -273,7 +273,7 @@ export class FrostLakeZone implements ZoneController {
     }
     if (!this.iceHintShown && speed > 40) {
       this.iceHintShown = true;
-      this.host.floatText(hero.x, hero.y - 18, 'GLAD!', '#bfe9ff');
+      this.host.floatText(hero.x, hero.y - 18, 'SLIPPERY!', '#bfe9ff');
     }
     return { vx: nx, vy: ny };
   }
@@ -304,7 +304,7 @@ export class FrostLakeZone implements ZoneController {
       if (Phaser.Math.Distance.Between(actor.x, actor.y, this.altarX, this.altarY) < 22) {
         this.won = true;
         this.host.winGame(
-          'DE ZON KEERT TERUG! Je plaatst de vijf Zonnescherven op het altaar en het Vorstmeer ontdooit. Jij en Goudvis hebben EVERMORE gered! Druk op [R] voor een nieuw avontuur.',
+          'THE SUN RETURNS! You place the five Sun Shards upon the Sun Altar and Frost Lake thaws in golden warmth. You and Goudvis have saved EVERMORE! Press [R] for a new adventure.',
         );
       }
     }
@@ -357,7 +357,7 @@ export class FrostLakeZone implements ZoneController {
         t.timer = CRACK_MS;
         t.image.setFrame(1);
         retroAudio.armorClink();
-        this.host.floatText(hero.x, hero.y - 16, 'KRAK!', '#e6f7ff');
+        this.host.floatText(hero.x, hero.y - 16, 'CRACK!', '#e6f7ff');
       }
       return;
     }
@@ -368,7 +368,7 @@ export class FrostLakeZone implements ZoneController {
       hero.setVelocity(0, 0);
       hero.setPosition(this.lastSafe.x, this.lastSafe.y);
       this.host.damageHero(10, hero.x, hero.y);
-      this.host.floatText(hero.x, hero.y - 22, 'PLONS!', '#8fd0ef');
+      this.host.floatText(hero.x, hero.y - 22, 'SPLASH!', '#8fd0ef');
     }
   }
 
@@ -382,7 +382,7 @@ export class FrostLakeZone implements ZoneController {
       this.splash(dog.sprite.x, dog.sprite.y);
       dog.sprite.setPosition(hero.x - 10, hero.y + 4);
       dog.sprite.setVelocity(0, 0);
-      this.host.floatText(dog.sprite.x, dog.sprite.y - 14, 'Pfff! Nat!', '#8fd0ef');
+      this.host.floatText(dog.sprite.x, dog.sprite.y - 14, 'Brrr! Wet!', '#8fd0ef');
     }
   }
 
@@ -406,13 +406,13 @@ export class FrostLakeZone implements ZoneController {
       });
       retroAudio.digFound();
       const count = this.shards.filter((x) => x.taken).length;
-      this.host.floatText(s.x, s.y - 12, `ZONNESCHERF ${count}/5`, '#ffd23c');
+      this.host.floatText(s.x, s.y - 12, `SUN SHARD ${count}/5`, '#ffd23c');
 
       if (count === this.shards.length) {
         if (this.host.wavesCleared()) this.meltGate();
-        else this.host.message('Alle 5 Zonnescherven! Overleef de resterende golven om de ijspoort te smelten.', 3800);
+        else this.host.message('All 5 Sun Shards collected! Clear the remaining waves to melt the ice gate.', 3800);
       } else if (byDog && !byHero) {
-        this.host.message(`Goudvis heeft een Zonnescherf gevonden! (${count}/5)`, 2600);
+        this.host.message(`Goudvis grabbed a Sun Shard! (${count}/5)`, 2600);
       }
       this.host.refreshHud();
     }
@@ -440,7 +440,7 @@ export class FrostLakeZone implements ZoneController {
     }
     this.gateBlocks = [];
     this.host.message(
-      'Alle 5 Zonnescherven verzameld! De ijspoort in het noordoosten smelt weg — breng de scherven naar het Zonnealtaar!',
+      'All 5 Sun Shards gathered! The northeast ice gate melts away — carry the shards to the Sun Altar!',
       6000,
     );
   }
@@ -501,7 +501,7 @@ export class FrostLakeZone implements ZoneController {
       if (!remove && Phaser.Math.Distance.Between(hero.x, hero.y, ic.sprite.x, ic.sprite.y) < 9) {
         this.host.damageHero(9, ic.sprite.x, ic.sprite.y);
         if (this.chillTimer <= 0) {
-          this.host.floatText(hero.x, hero.y - 20, 'BEVROREN!', '#9fdcff');
+          this.host.floatText(hero.x, hero.y - 20, 'CHILLED!', '#9fdcff');
         }
         this.chillTimer = CHILL_MS;
         remove = true;
@@ -540,8 +540,8 @@ export class FrostLakeZone implements ZoneController {
   }
 
   public objective(): { text: string; color: string } {
-    if (this.gateOpen) return { text: 'POORT OPEN → Zonnealtaar!', color: '#ffd23c' };
+    if (this.gateOpen) return { text: 'GATE OPEN → Sun Altar!', color: '#ffd23c' };
     const n = this.shards.filter((s) => s.taken).length;
-    return { text: `Zonnescherven ${n}/${this.shards.length}`, color: '#bfe9ff' };
+    return { text: `Sun Shards ${n}/${this.shards.length}`, color: '#bfe9ff' };
   }
 }

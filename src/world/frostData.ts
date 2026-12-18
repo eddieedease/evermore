@@ -2,7 +2,8 @@ import type { IngredientType } from '../types';
 import { GridBuilder } from './gridBuilder';
 
 /**
- * Field 4: "Vorstmeer" — a frozen lake.
+ * Field 4: Frost Lake
+ * Connects directly from Frosthollow's northern road (south gap cols 15-16).
  *  '#' = snowy boulder (solid)
  *  '.' = packed snow (normal footing)
  *  'i' = lake ice (hero slides with momentum)
@@ -15,6 +16,8 @@ export const FROST_ROWS = 28;
 
 export const FROST_LAYOUT: string[] = new GridBuilder(FROST_COLS, FROST_ROWS, '.')
   .border('#')
+  // Southern snow trail entrance aligned with Frosthollow's northern exit
+  .rect(15, 27, 16, 27, '.')
   // The big lake
   .rect(5, 3, 31, 23, 'i')
   // NW shard island ringed by thin ice
@@ -45,11 +48,12 @@ export const FROST_LAYOUT: string[] = new GridBuilder(FROST_COLS, FROST_ROWS, '.
   // Snowy rock outcrops on the shore
   .rect(1, 9, 3, 10, '#')
   .rect(35, 14, 37, 15, '#')
-  .rect(14, 25, 16, 26, '#')
+  .rect(9, 25, 11, 26, '#')
   .build();
 
-export const FROST_HERO_SPAWN = { col: 3, row: 25 };
-export const FROST_DOG_SPAWN = { col: 5, row: 25 };
+// Arrive from Frosthollow's north road onto the southern snow shore!
+export const FROST_HERO_SPAWN = { col: 15.5, row: 25 };
+export const FROST_DOG_SPAWN = { col: 17.5, row: 25 };
 export const FROST_ALTAR_POS = { col: 36, row: 3 };
 
 export const FROST_SHARDS: Array<{ col: number; row: number }> = [
@@ -59,7 +63,6 @@ export const FROST_SHARDS: Array<{ col: number; row: number }> = [
   { col: 32, row: 4 }, // north-east corner of the lake
   { col: 37, row: 22 }, // east shore, guarded by frost wisps
 ];
-
 
 export const FROST_SNIFF_SPOTS: Array<{ col: number; row: number; ingredient: IngredientType }> = [
   { col: 2, row: 15, ingredient: 'root' },

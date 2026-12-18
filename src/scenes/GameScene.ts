@@ -19,6 +19,10 @@ import {
   ARENA_DOG_SPAWN,
   ARENA_BOSS_POS,
   ARENA_SNIFF_SPOTS,
+  ARENA_WEB_GATE_ROW,
+  ARENA_WEB_GATE_COLS,
+  ARENA_BOSS_TRIGGER_ROW,
+  ARENA_NORTH_EXIT_COLS,
 } from '../world/bossArenaData';
 import { DogCompanion, type SniffSpot } from '../entities/DogCompanion';
 import { Breadcrumbs } from '../entities/Breadcrumbs';
@@ -80,12 +84,14 @@ export interface GameSceneInitData {
 }
 
 const WEAPON_MAX_LEVEL = 3;
+const WEAPON_XP_LV2 = 140;
+const WEAPON_XP_LV3 = 320;
 const CHARGE_TIME_PER_TIER_MS = 680;
 
-/** Background music per field. */
+/** Background music per field (boss_arena starts eerie, shifts to 'boss' when Thraxx awakens). */
 const ZONE_MUSIC: Record<ZoneId, MusicTrackId> = {
   valley: 'valley',
-  boss_arena: 'boss',
+  boss_arena: 'crypt',
   shadow_crypt: 'crypt',
   frost_lake: 'frost',
   village_home: 'village',
@@ -120,10 +126,10 @@ export class GameScene extends Phaser.Scene {
   private attackLockTimer = 0;
 
   // Secret of Evermore Weapon Leveling & Hold-to-Charge!
-  private readonly weaponName = 'Botknots';
+  private readonly weaponName = 'Bone Club';
   private weaponLevel = 1;
   private weaponXp = 0;
-  private weaponXpToNext = 35;
+  private weaponXpToNext = WEAPON_XP_LV2;
 
   private isCharging = false;
   private chargeHoldMs = 0;
@@ -156,8 +162,12 @@ export class GameScene extends Phaser.Scene {
   private portalY = 0;
   private portalTarget: ZoneId = 'boss_arena';
 
-  // Field 2 Giant Spider Boss
+  // Field 2 Giant Spider Boss & Webbed Approach Cavern
   private boss: SpiderBoss | null = null;
+  private webGateSprites: Phaser.Physics.Arcade.Sprite[] = [];
+  private webGateOpen = false;
+  private arenaNorthExitWalls: Phaser.Physics.Arcade.Sprite[] = [];
+  private northExitOpen = false;
   /** Stats the player entered the current field with (used for retries). */
   private entryCarry: CarryState | null = null;
 
@@ -206,6 +216,10 @@ export class GameScene extends Phaser.Scene {
     this.portalSprite = null;
     this.portalTarget = 'boss_arena';
     this.boss = null;
+    this.webGateSprites = [];
+    this.webGateOpen = false;
+    this.arenaNorthExitWalls = [];
+    this.northExitOpen = false;
     this.zoneCtl = null;
     this.waves = null;
     this.heroSlowTimer = 0;
@@ -222,7 +236,7 @@ export class GameScene extends Phaser.Scene {
     this.attackLockTimer = 0;
     this.heroInvulnTimer = 0;
     this.activeChar = 'hero';
-    this.heroFacing = this.zone === 'valley' ? 'down' : 'up';
+    this.heroFacing = 'up';
 
     if (data?.carry) {
       const c = data.carry;
@@ -249,7 +263,7 @@ export class GameScene extends Phaser.Scene {
       this.xpToNext = 50;
       this.weaponLevel = 1;
       this.weaponXp = 0;
-      this.weaponXpToNext = 35;
+      this.weaponXpToNext = WEAPON_XP_LV2;
       this.inventory = { ash: 1, wax: 1, root: 1, water: 1 };
       this.entryCarry = null;
     }
@@ -341,13 +355,15 @@ export class GameScene extends Phaser.Scene {
       // Villages show their own intro (first visit only); fields always do
       if (this.zoneCtl.introMessage) this.emitMessage(this.zoneCtl.introMessage, 7000);
     } else if (this.zone === 'valley') {
+      this.game.events.emit('hud-banner', { title: 'PREHISTORIA VALLEY', subtitle: 'Clear 5 waves to unseal the ruins' });
       this.emitMessage(
-        'Prehistoria-Dal: Houd [Spatie] ingedrukt om je Botknots op te laden! Overleef 5 golven monsters om het ruïneportaal te openen.',
+        'PREHISTORIA VALLEY: Hold [Space] to charge your Bone Club! Survive 5 waves to unseal the ancient ruins stairway in the northeast.',
         6000,
       );
     } else {
+      this.game.events.emit('hud-banner', { title: 'SPIDER LAIR', subtitle: 'Descend through the webbed cavern' });
       this.emitMessage(
-        'De Spinnenburcht... Pantser-Spin Thraxx slaapt nog. Versla zijn broedsel — 4 golven — voordat hij ontwaakt!',
+        'SPIDER LAIR: You descend beneath the Prehistoria ruins. Clear the brood blocking the webbed cavern to reach the inner sanctum!',
         6400,
       );
     }
@@ -436,6 +452,11 @@ export class GameScene extends Phaser.Scene {
 
     this.portalX = RUINS_PORTAL_POS.col * TILE_SIZE + TILE_SIZE / 2;
     this.portalY = RUINS_PORTAL_POS.row * TILE_SIZE + TILE_SIZE / 2;
+
+    // Visible ancient stone ruin stairway descending into the Spider Lair
+    const ruinsDoor = this.add.image(this.portalX, this.portalY - 4, 'prop-crypt-door');
+    ruinsDoor.setDepth(this.portalY - 6);
+    ruinsDoor.setTint(0x7c8a96);
   }
 
   private buildBossArenaMap(): void {
@@ -446,7 +467,9 @@ export class GameScene extends Phaser.Scene {
         const cx = col * TILE_SIZE + TILE_SIZE / 2;
         const cy = row * TILE_SIZE + TILE_SIZE / 2;
 
-        this.add.image(cx, cy, 'tile-cavern-floor').setDepth(-20);
+        this.add
+          .image(cx, cy, ch === 'R' ? 'tile-ruin-floor' : 'tile-cavern-floor')
+          .setDepth(-20);
 
         if (ch === '#') {
           const wall = this.solids.create(
@@ -456,9 +479,57 @@ export class GameScene extends Phaser.Scene {
           ) as Phaser.Physics.Arcade.Sprite;
           wall.setDepth(cy);
           wall.refreshBody();
+
+          if (row === 0 && ARENA_NORTH_EXIT_COLS.includes(col)) {
+            this.arenaNorthExitWalls.push(wall);
+          }
         }
       }
     }
+
+    // Place southern stone stairs decoration showing where you descended from Prehistoria Valley
+    this.add
+      .image(11.5 * TILE_SIZE + TILE_SIZE / 2, 38.5 * TILE_SIZE, 'fx-exit')
+      .setDepth(-15)
+      .setAlpha(0.65);
+
+    // Seal the archway between the Approach Cavern and Thraxx's Boss Chamber with spider webbing
+    this.sealWebGate();
+  }
+
+  private sealWebGate(): void {
+    this.clearWebGate();
+    const gy = ARENA_WEB_GATE_ROW * TILE_SIZE + TILE_SIZE / 2;
+    for (const col of ARENA_WEB_GATE_COLS) {
+      const gx = col * TILE_SIZE + TILE_SIZE / 2;
+      const gate = this.solids.create(gx, gy, 'prop-gate') as Phaser.Physics.Arcade.Sprite;
+      gate.setTint(0xe4d6ff);
+      gate.setDepth(gy + 4);
+      gate.refreshBody();
+      this.webGateSprites.push(gate);
+    }
+  }
+
+  private clearWebGate(): void {
+    for (const g of this.webGateSprites) {
+      for (let i = 0; i < 4; i++) {
+        const sp = this.add.image(
+          g.x + Phaser.Math.Between(-6, 6),
+          g.y + Phaser.Math.Between(-4, 4),
+          'fx-sparkle',
+        );
+        sp.setTint(i % 2 === 0 ? 0xe4d6ff : 0xffe680).setDepth(9000);
+        this.tweens.add({
+          targets: sp,
+          y: sp.y - 16,
+          alpha: 0,
+          duration: 550,
+          onComplete: () => sp.destroy(),
+        });
+      }
+      g.destroy();
+    }
+    this.webGateSprites = [];
   }
 
   private createSniffSpots(
@@ -607,20 +678,29 @@ export class GameScene extends Phaser.Scene {
   }
 
   private onWaveStart(index: number): void {
-    if (this.zone === 'boss_arena' && index === 4 && this.boss && !this.bossAwake) {
-      this.bossAwake = true;
+    if (this.zone === 'boss_arena' && index >= 1 && !this.bossAwake) {
+      // Distant rumble from deeper in the cavern to build dread before the boss room!
       retroAudio.bossSlam();
-      this.cameras.main.shake(500, 0.008);
-      this.emitMessage(
-        'PANTSER-SPIN THRAXX ONTWAAKT! Ontwijk zijn klauwen en wacht tot zijn BORSTKAS OPENT — sla dan zijn gloeiende hart met opgeladen aanvallen!',
-        6000,
-      );
+      this.cameras.main.shake(220, 0.004);
     }
   }
 
   private onAllWavesCleared(): void {
     if (this.zone === 'valley') {
       this.openRuinsPortal();
+    } else if (this.zone === 'boss_arena' && !this.webGateOpen) {
+      this.webGateOpen = true;
+      this.clearWebGate();
+      retroAudio.bossChestOpen();
+      this.cameras.main.shake(300, 0.006);
+      this.game.events.emit('hud-banner', {
+        title: 'WEB BARRIER BROKEN!',
+        subtitle: 'Enter Thraxx\'s Sanctum to the north',
+      });
+      this.emitMessage(
+        'The web barrier tears open! Walk north through the archway into the Spider Sanctum.',
+        5600,
+      );
     }
     this.zoneCtl?.onWavesCleared?.();
     this.emitHudState();
@@ -718,7 +798,7 @@ export class GameScene extends Phaser.Scene {
         );
         if (this.dog.hp <= 0) {
           this.emitMessage(
-            'Goudvis is uitgeput! Gebruik [2] Genezing om hem direct weer op de been te helpen.',
+            'Goudvis is exhausted! Cast [2] Heal to get her right back on her paws.',
             3600,
           );
         }
@@ -841,6 +921,7 @@ export class GameScene extends Phaser.Scene {
       if (this.heroSlowTimer === 0) this.hero.clearTint();
     }
     this.bossSleepTextCd = Math.max(0, this.bossSleepTextCd - dt);
+    this.checkBossSanctumTrigger();
     this.checkPortalEntry();
 
     // Depth sort hero & overlays
@@ -887,7 +968,7 @@ export class GameScene extends Phaser.Scene {
         if (newTier > this.chargeLevel) {
           this.chargeLevel = newTier;
           retroAudio.chargeReady(newTier);
-          const labels = ['', 'KRACHT LV.1!', 'WERVEL LV.2!', 'OERKNAL LV.3!'];
+          const labels = ['', 'POWER LV.1!', 'WHIRLWIND LV.2!', 'QUAKE LV.3!'];
           const colors = ['', '#ffe26a', '#6ef3ff', '#ff7b47'];
           this.spawnFloatingText(
             this.hero.x,
@@ -1100,7 +1181,7 @@ export class GameScene extends Phaser.Scene {
 
   private toggleActiveCharacter(): void {
     if (this.activeChar === 'hero' && this.dog.hp <= 0) {
-      this.emitMessage('Goudvis moet eerst herstellen voordat je hem bestuurt.', 2400);
+      this.emitMessage('Goudvis needs to recover before you can switch to her.', 2400);
       return;
     }
 
@@ -1114,7 +1195,7 @@ export class GameScene extends Phaser.Scene {
     this.spawnFloatingText(
       target.x,
       target.y - 16,
-      this.activeChar === 'hero' ? 'SPELER' : 'GOUDVIS',
+      this.activeChar === 'hero' ? 'HERO' : 'GOUDVIS',
       '#ffe27a',
     );
     this.emitHudState();
@@ -1304,7 +1385,7 @@ export class GameScene extends Phaser.Scene {
     }
 
     if (hitAny && fromHeroWeapon) {
-      this.grantWeaponXp(chargeTier >= 1 ? 9 : 5);
+      this.grantWeaponXp(chargeTier >= 1 ? 5 : 3);
     }
   }
 
@@ -1320,7 +1401,7 @@ export class GameScene extends Phaser.Scene {
     if (!this.bossAwake) {
       if (this.bossSleepTextCd <= 0) {
         this.bossSleepTextCd = 1200;
-        this.spawnFloatingText(this.boss.heartX, this.boss.heartY + 18, 'HIJ SLAAPT...', '#cbd5e1');
+        this.spawnFloatingText(this.boss.heartX, this.boss.heartY + 18, 'DORMANT...', '#cbd5e1');
       }
       return false;
     }
@@ -1332,7 +1413,7 @@ export class GameScene extends Phaser.Scene {
       this.spawnFloatingText(
         this.boss.heartX,
         this.boss.heartY + 18,
-        'GEPANTSERD!',
+        'ARMORED!',
         '#cbd5e1',
       );
       return false;
@@ -1346,7 +1427,7 @@ export class GameScene extends Phaser.Scene {
     );
 
     if (fromHeroWeapon && result.critical) {
-      this.grantWeaponXp(6);
+      this.grantWeaponXp(4);
     }
 
     if (result.defeated) {
@@ -1367,7 +1448,7 @@ export class GameScene extends Phaser.Scene {
     ) {
       this.weaponXp -= this.weaponXpToNext;
       this.weaponLevel += 1;
-      this.weaponXpToNext = this.weaponLevel === 2 ? 75 : 999;
+      this.weaponXpToNext = this.weaponLevel === 2 ? WEAPON_XP_LV3 : 999;
 
       retroAudio.weaponLevelUp();
       this.spawnFloatingText(
@@ -1379,12 +1460,12 @@ export class GameScene extends Phaser.Scene {
 
       if (this.weaponLevel === 2) {
         this.emitMessage(
-          'Botknots Level 2! Houd [Spatie] langer ingedrukt voor de 360° Wervelslag (kraakt zelfs het pantser van bazen)!',
+          'Bone Club Level 2! Hold [Space] longer to unleash the 360° Whirlwind Spin (even cracks boss armor)!',
           5200,
         );
       } else if (this.weaponLevel === 3) {
         this.emitMessage(
-          'Botknots MAX Level 3! Houd [Spatie] volledig ingedrukt voor de verwoestende Oerknal-Sprong!',
+          'Bone Club MAX Level 3! Hold [Space] to full charge for the devastating Quake Slam!',
           5200,
         );
       }
@@ -1422,13 +1503,13 @@ export class GameScene extends Phaser.Scene {
         this.collectSniffSpot(nearest);
       } else {
         retroAudio.sniff();
-        this.spawnFloatingText(actor.x, actor.y - 12, 'Snuffel...', '#c7f2ff');
+        this.spawnFloatingText(actor.x, actor.y - 12, 'Sniff...', '#c7f2ff');
       }
       return;
     }
 
     if (this.dog.hp <= 0) {
-      this.emitMessage('Goudvis is te moe om te snuffelen. Gebruik [2] Genezing!', 2600);
+      this.emitMessage('Goudvis is too tired to sniff. Cast [2] Heal!', 2600);
       return;
     }
 
@@ -1440,7 +1521,7 @@ export class GameScene extends Phaser.Scene {
         this.spawnFloatingText(
           this.dog.sprite.x,
           this.dog.sprite.y - 14,
-          'Niets in de buurt',
+          'Nothing nearby',
           '#d8e2eb',
         );
       },
@@ -1449,7 +1530,7 @@ export class GameScene extends Phaser.Scene {
       this.spawnFloatingText(
         this.dog.sprite.x,
         this.dog.sprite.y - 14,
-        'Miauw! Gevonden!',
+        'Meow! Found it!',
         '#ffe484',
       );
     }
@@ -1484,7 +1565,7 @@ export class GameScene extends Phaser.Scene {
   private castFireball(): void {
     if (this.inventory.ash < 1 || this.inventory.wax < 1) {
       this.emitMessage(
-        'Vuurbal vereist 1 As + 1 Was. Laat Goudvis met [E] ingrediënten opsnuffelen!',
+        'Fireball requires 1 Ash + 1 Wax. Press [E] so Goudvis can sniff out hidden herbs!',
         2800,
       );
       return;
@@ -1577,7 +1658,7 @@ export class GameScene extends Phaser.Scene {
   private castHeal(): void {
     if (this.inventory.root < 1 || this.inventory.water < 1) {
       this.emitMessage(
-        'Genezing vereist 1 Wortel + 1 Water. Laat Goudvis met [E] zoeken!',
+        'Heal requires 1 Root + 1 Water. Press [E] so Goudvis can search for herbs!',
         2800,
       );
       return;
@@ -1694,7 +1775,7 @@ export class GameScene extends Phaser.Scene {
     this.grantXp(Math.max(1, Math.round(ENEMY_STATS[enemy.kind].xp * xpMult)));
 
     if (fromHeroWeapon) {
-      this.grantWeaponXp(10);
+      this.grantWeaponXp(5);
     }
 
     destroyBehaviorFx(enemy);
@@ -1728,7 +1809,7 @@ export class GameScene extends Phaser.Scene {
       this.portalX,
       this.portalY,
       'boss_arena',
-      'PREHISTORIA-DAL VERSLAGEN! Het paarse portaal in de noordoostelijke ruïne is geopend — loop erin om veld 2 (de Spinnenburcht) te betreden!',
+      'PREHISTORIA VALLEY CLEARED! The seal on the northeast ruins stairway shatters — descend into the Spider Lair!',
     );
   }
 
@@ -1760,8 +1841,57 @@ export class GameScene extends Phaser.Scene {
     this.emitMessage(text, 7500);
   }
 
+  /** Entering Thraxx's upper sanctum after clearing the approach cavern triggers the boss fight! */
+  private checkBossSanctumTrigger(): void {
+    if (this.zone !== 'boss_arena' || !this.boss || this.boss.defeated) return;
+
+    if (!this.bossAwake && this.webGateOpen) {
+      const actor = this.activeChar === 'hero' ? this.hero : this.dog.sprite;
+      if (actor.y <= ARENA_BOSS_TRIGGER_ROW * TILE_SIZE) {
+        this.bossAwake = true;
+        // Pull companion inside the chamber if still behind the archway
+        if (this.hero.y > 16 * TILE_SIZE) {
+          this.hero.setPosition(12 * TILE_SIZE, 14.5 * TILE_SIZE);
+        }
+        if (this.dog.sprite.y > 16 * TILE_SIZE) {
+          this.dog.sprite.setPosition(10.5 * TILE_SIZE, 14.5 * TILE_SIZE);
+        }
+        // Seal the webs behind you for the showdown!
+        this.sealWebGate();
+        retroAudio.playMusic('boss');
+        retroAudio.bossSlam();
+        this.cameras.main.shake(500, 0.008);
+        this.game.events.emit('hud-banner', {
+          title: 'ARMORED SPIDER THRAXX',
+          subtitle: 'Strike his heart when the ribcage opens!',
+        });
+        this.emitMessage(
+          'ARMORED SPIDER THRAXX AWAKENS! Dodge his claws and wait for his RIBCAGE TO OPEN — then smash his glowing heart with charged attacks!',
+          6400,
+        );
+        this.emitHudState();
+      }
+    }
+  }
+
   private checkPortalEntry(): void {
-    if (!this.portalOpen || this.transitioning) return;
+    if (this.transitioning) return;
+
+    // Spider Lair northern sunlight exit after defeating Thraxx
+    if (this.zone === 'boss_arena' && this.northExitOpen) {
+      const actor = this.activeChar === 'hero' ? this.hero : this.dog.sprite;
+      if (
+        actor.y <= 1.8 * TILE_SIZE &&
+        actor.x >= ARENA_NORTH_EXIT_COLS[0] * TILE_SIZE &&
+        actor.x <= (ARENA_NORTH_EXIT_COLS[ARENA_NORTH_EXIT_COLS.length - 1] + 1) * TILE_SIZE
+      ) {
+        retroAudio.portalOpen();
+        this.travel('village_moss');
+        return;
+      }
+    }
+
+    if (!this.portalOpen) return;
 
     const actor = this.activeChar === 'hero' ? this.hero : this.dog.sprite;
     const dist = Phaser.Math.Distance.Between(
@@ -1848,7 +1978,7 @@ export class GameScene extends Phaser.Scene {
           this.spawnFloatingText(
             this.boss!.heartX,
             this.boss!.heartY + 18,
-            'BORSTKAS OPEN!',
+            'RIBCAGE OPEN!',
             '#ff6b94',
           );
         }
@@ -1900,15 +2030,54 @@ export class GameScene extends Phaser.Scene {
 
     this.emitHudState();
 
-    // Thraxx defeated -> a portal opens to Mosgrond, the village he held captive
+    // Thraxx defeated -> crumble open the northern cavern wall into sunlit Mossvale!
     this.time.delayedCall(1400, () => {
       if (this.gameOver) return;
-      this.openPortalAt(
-        (ARENA_COLS / 2) * TILE_SIZE,
-        (ARENA_ROWS / 2 + 1) * TILE_SIZE,
-        'village_moss',
-        'OVERWINNING! Thraxx is verslagen! In het midden van de arena opent een portaal naar Mosgrond, het dorp dat hij gevangen hield.',
+      this.northExitOpen = true;
+      for (const wall of this.arenaNorthExitWalls) {
+        this.add.image(wall.x, wall.y, 'tile-grass-0').setDepth(-18);
+        for (let i = 0; i < 4; i++) {
+          const sp = this.add.image(
+            wall.x + Phaser.Math.Between(-6, 6),
+            wall.y + Phaser.Math.Between(-4, 6),
+            'fx-sparkle',
+          );
+          sp.setTint(i % 2 === 0 ? 0xffe680 : 0x8ef5a8).setDepth(9000);
+          this.tweens.add({
+            targets: sp,
+            y: sp.y - 16,
+            alpha: 0,
+            duration: 700,
+            onComplete: () => sp.destroy(),
+          });
+        }
+        wall.destroy();
+      }
+      this.arenaNorthExitWalls = [];
+
+      // Warm daylight beacon marking the exit tunnel to Mossvale
+      const exitX = 12 * TILE_SIZE;
+      const exitY = 0.8 * TILE_SIZE;
+      const glow = this.add.image(exitX, exitY, 'fx-exit').setScale(2, 1.4).setDepth(-10);
+      this.tweens.add({
+        targets: glow,
+        alpha: 0.55,
+        duration: 600,
+        yoyo: true,
+        repeat: -1,
+      });
+
+      retroAudio.portalOpen();
+      this.cameras.main.shake(260, 0.005);
+      this.game.events.emit('hud-banner', {
+        title: 'THRAXX DEFEATED!',
+        subtitle: 'Walk north into sunlit Mossvale',
+      });
+      this.emitMessage(
+        'VICTORY! Thraxx is defeated! Sunlight breaks through the crumbling northern cavern wall — walk north to reach Mossvale!',
+        7500,
       );
+      this.emitHudState();
     });
   }
 
@@ -1945,7 +2114,7 @@ export class GameScene extends Phaser.Scene {
         '#ffe36e',
       );
       this.emitMessage(
-        `Level ${this.level} bereikt! Maximale HP en aanvalskracht van jou en Goudvis zijn gestegen!`,
+        `Level ${this.level} reached! Max HP and attack power increased for you and Goudvis!`,
         3800,
       );
     }
@@ -1980,8 +2149,8 @@ export class GameScene extends Phaser.Scene {
         this.zoneCtl
           ? this.zoneCtl.deathMessage
           : this.zone === 'boss_arena'
-            ? 'Verslagen door Thraxx... Druk op [R] om het baasgevecht opnieuw te proberen!'
-            : 'Verslagen in Prehistoria... Druk op [R] om opnieuw te beginnen!',
+            ? 'Defeated in the Spider Lair... Press [R] to try again!'
+            : 'Defeated in Prehistoria Valley... Press [R] to try again!',
         0,
       );
     }
@@ -2010,7 +2179,7 @@ export class GameScene extends Phaser.Scene {
       hitHero: (damage, fromX, fromY, slowMs) => {
         this.damageHero(damage, fromX, fromY);
         if (slowMs > 0) {
-          if (this.heroSlowTimer <= 0) this.spawnFloatingText(this.hero.x, this.hero.y - 20, 'VERTRAAGD!', '#a8ff7a');
+          if (this.heroSlowTimer <= 0) this.spawnFloatingText(this.hero.x, this.hero.y - 20, 'SLOWED!', '#a8ff7a');
           this.heroSlowTimer = slowMs;
           this.hero.setTint(0xa8ff7a);
         }
@@ -2204,7 +2373,7 @@ export class GameScene extends Phaser.Scene {
       level: this.level,
       xp: this.xp,
       xpToNext: this.xpToNext,
-      waveText: this.waves ? this.waves.statusText() : null,
+      waveText: this.waves && !this.bossAwake ? this.waves.statusText() : null,
       portalOpen: this.portalOpen,
       ...this.currentObjective(),
       boss: this.boss && this.bossAwake
@@ -2233,16 +2402,25 @@ export class GameScene extends Phaser.Scene {
     }
     if (this.portalOpen) {
       return {
-        objectiveText: this.zone === 'valley' ? 'PORTAAL OPEN (NO-ruïne!)' : 'PORTAAL OPEN (arena!)',
+        objectiveText: 'STAIRS OPEN (NE Ruins!)',
         objectiveColor: '#c792ff',
       };
     }
     if (this.zone === 'valley') {
-      return { objectiveText: 'Overleef 5 golven', objectiveColor: '#e5d483' };
+      return { objectiveText: 'Survive 5 waves', objectiveColor: '#e5d483' };
+    }
+    if (this.northExitOpen) {
+      return { objectiveText: 'EXIT NORTH → Mossvale', objectiveColor: '#8ef5a8' };
+    }
+    if (this.bossAwake) {
+      return { objectiveText: 'Defeat Thraxx!', objectiveColor: '#ff8aa8' };
+    }
+    if (this.webGateOpen) {
+      return { objectiveText: 'Enter Sanctum (North)', objectiveColor: '#ffe066' };
     }
     return {
-      objectiveText: this.bossAwake ? 'Versla Thraxx!' : 'Thraxx slaapt...',
-      objectiveColor: '#ff8aa8',
+      objectiveText: 'Clear webbed cavern',
+      objectiveColor: '#d8b4ff',
     };
   }
 

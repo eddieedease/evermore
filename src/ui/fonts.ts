@@ -4,21 +4,21 @@
  * Display model:
  *  - The canvas is 1280x800 (see display.ts). Menu & HUD are laid out in a
  *    640x400 logical space through a 2x camera zoom.
- *  - The font is drawn on a 16-unit pixel grid, so it is only crisp when one
+ *  - The font is drawn on a 16-unit pixel grid, so it is crisp whenever one
  *    font pixel lands on a whole number of canvas pixels. Every text is
  *    rasterised at TEXT_RESOLUTION (2x) so that, in the 2x UI space:
- *      8px  -> 1 canvas pixel per font pixel (body text)
- *      16px -> 2 canvas pixels per font pixel (headings)
- *      24px -> 3 canvas pixels per font pixel (title)
- *    Use only these sizes.
+ *      8px  -> 1 canvas pixel per font pixel (tiny hint / world prompt)
+ *      16px -> 2 canvas pixels per font pixel (UI, HUD, dialogue & buttons)
+ *      24px -> 3 canvas pixels per font pixel (headings & banners)
  */
 import type Phaser from 'phaser';
 
 export const PIXEL_FONT = '"BoldsPixels", ui-monospace, monospace';
 export const TEXT_RESOLUTION = 2;
 
-export const FONT_UI = '8px';
-export const FONT_HEADING = '16px';
+export const FONT_SMALL = '8px';
+export const FONT_UI = '16px';
+export const FONT_HEADING = '24px';
 export const FONT_TITLE = '24px';
 
 /** Standard crisp pixel-font text style. */

@@ -81,10 +81,10 @@ export class WaveDirector {
   }
 
   public statusText(): string {
-    if (this.state === 'done') return 'ALLE GOLVEN VERSLAGEN';
-    if (this.index < 0) return `GOLF 1/${this.total} KOMT ERAAN...`;
-    if (this.state === 'break') return `GOLF ${this.index + 2}/${this.total} KOMT ERAAN...`;
-    return `GOLF ${this.index + 1}/${this.total} · ${this.remaining()} OVER`;
+    if (this.state === 'done') return 'ALL WAVES CLEARED';
+    if (this.index < 0) return `WAVE 1/${this.total} INCOMING...`;
+    if (this.state === 'break') return `WAVE ${this.index + 2}/${this.total} INCOMING...`;
+    return `WAVE ${this.index + 1}/${this.total} · ${this.remaining()} LEFT`;
   }
 
   public update(dt: number): void {
@@ -101,13 +101,13 @@ export class WaveDirector {
       if (this.index >= this.total - 1) {
         this.state = 'done';
         retroAudio.portalOpen();
-        this.host.banner('ALLE GOLVEN VERSLAGEN!', '');
+        this.host.banner('ALL WAVES CLEARED!', '');
         this.host.onAllCleared();
       } else {
         this.state = 'break';
         this.timer = BREAK_MS;
         retroAudio.levelUp();
-        this.host.banner(`GOLF ${this.index + 1} GEHAALD`, 'Even op adem komen...');
+        this.host.banner(`WAVE ${this.index + 1} CLEARED`, 'Catch your breath...');
       }
       this.host.refreshHud();
     }
@@ -119,7 +119,7 @@ export class WaveDirector {
     this.tracked = this.tracked.filter((e) => e.alive);
     const def = this.level.waves[this.index];
     const last = this.index === this.total - 1;
-    this.host.banner(`GOLF ${this.index + 1}/${this.total}`, def.title ?? (last ? 'De laatste golf!' : ''));
+    this.host.banner(`WAVE ${this.index + 1}/${this.total}`, def.title ?? (last ? 'Final wave!' : ''));
     retroAudio.bossChestOpen();
     this.host.onWaveStart(this.index);
 

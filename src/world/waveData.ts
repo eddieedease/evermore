@@ -21,7 +21,7 @@ export interface LevelWaves {
 }
 
 /**
- * Five escalating waves per action level. Enemy stats also scale per wave
+ * Escalating waves per action level. Enemy stats scale per wave
  * (see WaveDirector.scalingFor): +16% HP, +8% damage, +5% speed each wave.
  */
 export const LEVEL_WAVES: Partial<Record<ZoneId, LevelWaves>> = {
@@ -34,8 +34,8 @@ export const LEVEL_WAVES: Partial<Record<ZoneId, LevelWaves>> = {
     waves: [
       { spawns: [{ kind: 'slime', count: 4 }] },
       { spawns: [{ kind: 'slime', count: 3 }, { kind: 'beetle', count: 2 }] },
-      { spawns: [{ kind: 'boar', count: 2, formation: 'ring' }, { kind: 'slime', count: 3 }], title: 'Wilde zwijnen — ontwijk de stormloop!' },
-      { spawns: [{ kind: 'spitplant', count: 2 }, { kind: 'beetle', count: 2 }, { kind: 'boar', count: 1 }], title: 'Spuwplanten!' },
+      { spawns: [{ kind: 'boar', count: 2, formation: 'ring' }, { kind: 'slime', count: 3 }], title: 'Wild Boars — dodge their charge!' },
+      { spawns: [{ kind: 'spitplant', count: 2 }, { kind: 'beetle', count: 2 }, { kind: 'boar', count: 1 }], title: 'Spitplants ahead!' },
       {
         spawns: [
           { kind: 'bigslime', count: 2, formation: 'ring' },
@@ -43,21 +43,31 @@ export const LEVEL_WAVES: Partial<Record<ZoneId, LevelWaves>> = {
           { kind: 'spitplant', count: 2 },
           { kind: 'beetle', count: 1 },
         ],
+        title: 'Final Valley Wave!',
       },
     ],
   },
 
+  // 3 buildup brood waves in the lower webbed approach cavern before unsealing Thraxx's sanctum!
   boss_arena: {
     spawnPoints: [
-      { col: 2, row: 8 }, { col: 19, row: 8 }, { col: 2, row: 14 }, { col: 19, row: 14 },
-      { col: 6, row: 15 }, { col: 15, row: 15 }, { col: 11, row: 10 }, { col: 4, row: 11 }, { col: 17, row: 11 },
+      { col: 4, row: 23 }, { col: 19, row: 23 }, { col: 11, row: 23 },
+      { col: 3, row: 28 }, { col: 20, row: 28 }, { col: 12, row: 27 },
+      { col: 4, row: 32 }, { col: 19, row: 32 }, { col: 11, row: 33 },
     ],
     waves: [
-      { spawns: [{ kind: 'spiderling', count: 5, formation: 'ring' }], title: 'Thraxx slaapt nog...' },
-      { spawns: [{ kind: 'scarab', count: 2 }, { kind: 'spiderling', count: 3 }] },
-      { spawns: [{ kind: 'webspitter', count: 2 }, { kind: 'spiderling', count: 4 }], title: 'Webspuwers — hun gif vertraagt je!' },
-      { spawns: [{ kind: 'scarab', count: 3, formation: 'ring' }, { kind: 'webspitter', count: 2 }] },
-      { spawns: [{ kind: 'spiderling', count: 2 }], title: 'PANTSER-SPIN THRAXX ONTWAAKT!' },
+      {
+        spawns: [{ kind: 'spiderling', count: 5, formation: 'points' }],
+        title: 'The brood senses intruders...',
+      },
+      {
+        spawns: [{ kind: 'scarab', count: 2 }, { kind: 'spiderling', count: 4 }],
+        title: 'Something huge stirs up north...',
+      },
+      {
+        spawns: [{ kind: 'webspitter', count: 2 }, { kind: 'scarab', count: 2 }, { kind: 'spiderling', count: 2 }],
+        title: 'Webspitters! Break the barrier!',
+      },
     ],
   },
 
@@ -70,9 +80,9 @@ export const LEVEL_WAVES: Partial<Record<ZoneId, LevelWaves>> = {
     waves: [
       { spawns: [{ kind: 'skeleton', count: 3 }, { kind: 'bat', count: 2 }] },
       { spawns: [{ kind: 'skeleton', count: 3 }, { kind: 'bat', count: 3, formation: 'cluster' }] },
-      { spawns: [{ kind: 'wraith', count: 2 }, { kind: 'skeleton', count: 2 }, { kind: 'bat', count: 2 }], title: 'Schimmen — lok ze naar het vuur!' },
+      { spawns: [{ kind: 'wraith', count: 2 }, { kind: 'skeleton', count: 2 }, { kind: 'bat', count: 2 }], title: 'Wraiths — lure them into firelight!' },
       { spawns: [{ kind: 'skeleton', count: 4, formation: 'ring' }, { kind: 'bat', count: 4 }] },
-      { spawns: [{ kind: 'wraith', count: 3 }, { kind: 'skeleton', count: 3 }, { kind: 'bat', count: 3, formation: 'ring' }] },
+      { spawns: [{ kind: 'wraith', count: 3 }, { kind: 'skeleton', count: 3 }, { kind: 'bat', count: 3, formation: 'ring' }], title: 'Final Crypt Wave!' },
     ],
   },
 
@@ -84,8 +94,8 @@ export const LEVEL_WAVES: Partial<Record<ZoneId, LevelWaves>> = {
     ],
     waves: [
       { spawns: [{ kind: 'snowslime', count: 3 }, { kind: 'wisp', count: 1 }] },
-      { spawns: [{ kind: 'wolf', count: 2 }, { kind: 'snowslime', count: 3 }], title: 'IJswolven — ze stormen op je af!' },
-      { spawns: [{ kind: 'wisp', count: 2 }, { kind: 'wolf', count: 2 }, { kind: 'golem', count: 1 }], title: 'Een ijsgolem — blijf uit zijn klap!' },
+      { spawns: [{ kind: 'wolf', count: 2 }, { kind: 'snowslime', count: 3 }], title: 'Frost Wolves — watch their lunge!' },
+      { spawns: [{ kind: 'wisp', count: 2 }, { kind: 'wolf', count: 2 }, { kind: 'golem', count: 1 }], title: 'Ice Golem — stay clear of its slam!' },
       { spawns: [{ kind: 'golem', count: 2 }, { kind: 'wolf', count: 3, formation: 'ring' }] },
       {
         spawns: [
@@ -94,6 +104,7 @@ export const LEVEL_WAVES: Partial<Record<ZoneId, LevelWaves>> = {
           { kind: 'wisp', count: 2 },
           { kind: 'snowslime', count: 2 },
         ],
+        title: 'Final Frost Wave!',
       },
     ],
   },

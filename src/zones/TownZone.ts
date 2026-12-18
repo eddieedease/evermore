@@ -60,7 +60,7 @@ export class TownZone implements ZoneController {
   public readonly heroFacing = 'up' as const;
   public readonly sniffSpots: VillageDef['sniffSpots'];
   public readonly introMessage = '';
-  public readonly deathMessage = 'Je bent flauwgevallen... Druk op [R] om verder te gaan.';
+  public readonly deathMessage = 'You fainted... Press [R] to continue.';
   public readonly cameraBackground: string | undefined;
 
   private readonly host: ZoneHost;
@@ -324,7 +324,7 @@ export class TownZone implements ZoneController {
     } else {
       const firstVisit = !progress.has(`visited_${this.village.id}`);
       progress.set(`visited_${this.village.id}`);
-      this.host.banner(this.village.name, firstVisit ? 'Een veilig dorp' : '');
+      this.host.banner(this.village.name, firstVisit ? 'A safe haven' : '');
       if (firstVisit) this.host.message(this.village.intro, 6000);
     }
   }
@@ -463,7 +463,7 @@ export class TownZone implements ZoneController {
     }
     this.gateSprites = [];
     retroAudio.portalOpen();
-    this.host.message('Het hek naar het noorden staat nu open!', 3000);
+    this.host.message('The northern gate is now open!', 3000);
   }
 
   private tryExit(): void {

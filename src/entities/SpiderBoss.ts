@@ -21,7 +21,7 @@ export interface BossHitResult {
  * Inspired by Secret of Evermore's iconic top-of-screen ribcage insect boss!
  */
 export class SpiderBoss {
-  public readonly name = 'PANTSER-SPIN THRAXX';
+  public readonly name = 'ARMORED SPIDER THRAXX';
   public readonly x: number;
   public readonly y: number;
   public hp = 320;
@@ -471,6 +471,8 @@ export class SpiderBoss {
   private triggerDefeat(): void {
     this.defeated = true;
     this.clearProjectiles();
+    // Remove solid barrier so the player can walk north into Mossvale once the exit opens
+    this.bodyBlocker.destroy();
     retroAudio.victoryFanfare();
     this.scene.cameras.main.shake(650, 0.01);
 

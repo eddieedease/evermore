@@ -79,8 +79,7 @@ export class MenuScene extends Phaser.Scene {
     // Subtle dark vignette for title contrast
     this.add.rectangle(320, 200, 640, 400, 0x090e14, 0.5);
 
-    // Hero & Goudvis on the trail
-    // Standing idle (facing right) — a walk cycle without movement looks like running in place
+    // Hero & Goudvis standing idle on the trail
     this.add.sprite(116, 286, 'hero', 9).setScale(3);
     this.add.sprite(66, 294, 'dog', 9).setScale(3);
     const slimePreview = this.add.sprite(542, 294, 'enemy-slime', 0).setScale(3);
@@ -127,13 +126,13 @@ export class MenuScene extends Phaser.Scene {
   }
 
   private buildStartButton(): void {
-    const y = 214;
-    this.startBtnBg = this.add.rectangle(320, y, 240, 32, 0x263c54, 0.94);
+    const y = 216;
+    this.startBtnBg = this.add.rectangle(320, y, 276, 38, 0x263c54, 0.94);
     this.startBtnBg.setStrokeStyle(2, 0xffe066, 1);
     this.startBtnBg.setInteractive({ useHandCursor: true });
 
     const label = this.add
-      .text(320, y, 'START AVONTUUR', pixelText('#ffe680', FONT_HEADING))
+      .text(320, y, 'START ADVENTURE', pixelText('#ffe680', FONT_HEADING))
       .setOrigin(0.5);
 
     this.tweens.add({
@@ -146,7 +145,7 @@ export class MenuScene extends Phaser.Scene {
     });
 
     this.add
-      .text(320, 244, 'druk op ENTER', pixelText('#8ea3b8', FONT_UI))
+      .text(320, 254, 'press ENTER or SPACE', pixelText('#c2d3e6', FONT_UI, { stroke: '#0c121a', strokeThickness: 3 }))
       .setOrigin(0.5);
 
     this.startBtnBg.on('pointerdown', () => this.startAdventure(STORY_START_ZONE));
@@ -200,8 +199,8 @@ const ZONE_PRESETS: Partial<Record<ZoneId, CarryState>> = {
     xp: 0,
     xpToNext: 105,
     weaponLevel: 2,
-    weaponXp: 25,
-    weaponXpToNext: 75,
+    weaponXp: 40,
+    weaponXpToNext: 320,
     inventory: { ash: 2, wax: 2, root: 2, water: 2 },
   },
   shadow_crypt: {
@@ -213,8 +212,8 @@ const ZONE_PRESETS: Partial<Record<ZoneId, CarryState>> = {
     xp: 0,
     xpToNext: 152,
     weaponLevel: 2,
-    weaponXp: 50,
-    weaponXpToNext: 75,
+    weaponXp: 190,
+    weaponXpToNext: 320,
     inventory: { ash: 1, wax: 1, root: 2, water: 2 },
   },
   frost_lake: {

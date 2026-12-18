@@ -50,9 +50,9 @@ export class ShadowCryptZone implements ZoneController {
   public readonly heroFacing = 'up' as const;
   public readonly sniffSpots = CRYPT_SNIFF_SPOTS;
   public readonly introMessage =
-    'SCHEMERGEWELF: Je lantaarn raakt langzaam leeg! Steek de 4 vuurschalen aan met een OPGELADEN slag of [1] Vuurbal. Schimmen zijn ontastbaar in het donker — lok ze naar het vuur! [Tab] Goudvis ziet in het donker.';
+    'TWILIGHT CRYPT: Your lantern oil slowly drains! Light all 4 braziers with a CHARGED swing or [1] Fireball. Wraiths are intangible in the dark — lure them into firelight! [Tab] Goudvis sees in the dark.';
   public readonly deathMessage =
-    'De duisternis heeft je opgeslokt... Druk op [R] om het Schemergewelf opnieuw te proberen!';
+    'Swallowed by the darkness... Press [R] to retry Twilight Crypt!';
 
   private readonly host: ZoneHost;
   private braziers: Brazier[] = [];
@@ -135,7 +135,7 @@ export class ShadowCryptZone implements ZoneController {
     }
     if (this.oil < 25 && !this.lowOilWarned) {
       this.lowOilWarned = true;
-      this.host.message('Je lantaarn flakkert! Ga terug naar een brandende vuurschaal om olie bij te vullen.', 3600);
+      this.host.message('Your lantern is flickering! Return to a lit brazier to refill oil.', 3600);
     }
 
     if (this.lantern) {
@@ -222,10 +222,10 @@ export class ShadowCryptZone implements ZoneController {
     if (this.isLit(enemy.sprite.x, enemy.sprite.y)) return true;
     if (!enemy.immuneTextCd) {
       enemy.immuneTextCd = 900;
-      this.host.floatText(enemy.sprite.x, enemy.sprite.y - 12, 'ONTASTBAAR!', '#b9a8ff');
+      this.host.floatText(enemy.sprite.x, enemy.sprite.y - 12, 'INTANGIBLE!', '#b9a8ff');
       if (this.hintCd <= 0) {
         this.hintCd = 9000;
-        this.host.message('Schimmen zijn ontastbaar in het donker! Lok ze in het licht van een vuurschaal (of raak ze met een Vuurbal).', 3600);
+        this.host.message('Wraiths cannot be touched in darkness! Lure them into brazier light or blast them with Fireball.', 3600);
       }
     }
     return false;
@@ -245,7 +245,7 @@ export class ShadowCryptZone implements ZoneController {
         this.lightBrazier(b);
       } else if (source === 'weapon' && this.hintCd <= 0) {
         this.hintCd = 2500;
-        this.host.floatText(b.x, b.y - 18, 'Laad op! [Spatie]', '#ffd27a');
+        this.host.floatText(b.x, b.y - 18, 'Charge! [Space]', '#ffd27a');
       }
     }
   }
@@ -270,19 +270,19 @@ export class ShadowCryptZone implements ZoneController {
     b.light = this.host.scene.lights.addLight(b.x, b.y - 6, 118, 0xff9a40, 1.9);
     retroAudio.castFire();
     this.host.scene.cameras.main.shake(100, 0.003);
-    this.host.floatText(b.x, b.y - 20, 'VUURSCHAAL BRANDT!', '#ffb469');
+    this.host.floatText(b.x, b.y - 20, 'BRAZIER LIT!', '#ffb469');
     this.oil = Math.min(100, this.oil + 30);
 
     const litCount = this.braziers.filter((x) => x.lit).length;
     if (litCount < this.braziers.length) {
       this.host.message(
-        `Vuurschaal ${litCount}/${this.braziers.length} brandt! Schimmen in het vuurlicht verbranden en zijn kwetsbaar.`,
+        `Brazier ${litCount}/${this.braziers.length} lit! Wraiths burn and become vulnerable in firelight.`,
         3200,
       );
     } else if (this.host.wavesCleared()) {
       this.openExit();
     } else {
-      this.host.message('Alle vuurschalen branden! Overleef de resterende golven om de uitgang te openen.', 3600);
+      this.host.message('All braziers lit! Clear the remaining waves to unseal the northern stairs.', 3600);
     }
     this.host.refreshHud();
   }
@@ -296,7 +296,7 @@ export class ShadowCryptZone implements ZoneController {
       x,
       y,
       'village_snow',
-      'ALLE VUURSCHALEN BRANDEN! In de noordelijke hal is een portaal verschenen — het leidt naar Rijpdal, het laatste dorp voor het Vorstmeer.',
+      'ALL BRAZIERS LIT! The northern crypt stairway unseals — a cold breeze blows in from Frosthollow above!',
     );
   }
 
@@ -319,7 +319,7 @@ export class ShadowCryptZone implements ZoneController {
     if (this.braziers.every((b) => b.lit)) {
       this.openExit();
     } else {
-      this.host.message('De golven zijn verslagen! Steek nu de resterende vuurschalen aan om de uitgang te openen.', 4200);
+      this.host.message('Waves cleared! Light the remaining braziers to unseal the northern stairway.', 4200);
     }
   }
 
@@ -334,10 +334,10 @@ export class ShadowCryptZone implements ZoneController {
   }
 
   public objective(): { text: string; color: string } {
-    if (this.exitOpen) return { text: 'PORTAAL OPEN (noordhal!)', color: '#c792ff' };
+    if (this.exitOpen) return { text: 'STAIRS OPEN (North)', color: '#c792ff' };
     const lit = this.braziers.filter((b) => b.lit).length;
     return {
-      text: `Schalen ${lit}/${this.braziers.length} · Lamp ${Math.round(this.oil)}%`,
+      text: `Braziers ${lit}/${this.braziers.length} · Oil ${Math.round(this.oil)}%`,
       color: this.oil < 25 ? '#ff8a6b' : '#ffcf7a',
     };
   }

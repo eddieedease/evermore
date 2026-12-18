@@ -67,8 +67,8 @@ export const INGREDIENT_META: Record<
   IngredientType,
   { label: string; color: string; hex: number }
 > = {
-  ash: { label: 'As', color: '#c4c9d4', hex: 0xc4c9d4 },
-  wax: { label: 'Was', color: '#f3d06b', hex: 0xf3d06b },
-  root: { label: 'Wortel', color: '#8ad46b', hex: 0x8ad46b },
+  ash: { label: 'Ash', color: '#c4c9d4', hex: 0xc4c9d4 },
+  wax: { label: 'Wax', color: '#f3d06b', hex: 0xf3d06b },
+  root: { label: 'Root', color: '#8ad46b', hex: 0x8ad46b },
   water: { label: 'Water', color: '#6bc7f3', hex: 0x6bc7f3 },
 };

@@ -5,6 +5,10 @@ export const MAP_COLS = 40;
 export const MAP_ROWS = 28;
 
 /**
+ * Field 1: Prehistoria Valley
+ * Connects directly from Cloverstead's northern road (south gap cols 19-20)
+ * up to the northeast Ancient Ruins stairway descending into the Spider Lair.
+ *
  * Tile legend:
  *  '.' = lush grass
  *  ',' = dirt path
@@ -42,8 +46,8 @@ export const MAP_LAYOUT: string[] = [
   'T............,,,,,.............,,,,....T',
   'T...f...........,,,,,,,,,,,,,,,........T',
   'T.......f..........,,,,,,,,,......f....T',
-  'TT..f........T....................T...TT',
-  'TTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTT',
+  'TT..f........T.....,,.............T...TT',
+  'TTTTTTTTTTTTTTTTTTT,,TTTTTTTTTTTTTTTTTTT',
 ];
 
 export interface SniffSpotDef {
@@ -52,27 +56,27 @@ export interface SniffSpotDef {
   ingredient: IngredientType;
 }
 
-
 export interface SignDef {
   col: number;
   row: number;
   text: string;
 }
 
-export const HERO_SPAWN = { col: 10, row: 11 };
-export const DOG_SPAWN = { col: 8, row: 12 };
+// Arrive from Cloverstead's northern road!
+export const HERO_SPAWN = { col: 19, row: 25 };
+export const DOG_SPAWN = { col: 21, row: 25 };
 export const RUINS_PORTAL_POS = { col: 28, row: 2.5 };
 
 export const SIGN_POSTS: SignDef[] = [
   {
-    col: 12,
-    row: 9,
-    text: 'PREHISTORIA-DAL — Houd [Spatie] ingedrukt om je Botknots op te laden en druk op [E] zodat Goudvis ingrediënten opsnuffelt! Overleef 5 golven monsters om de Ruïnepoort te openen.',
+    col: 17,
+    row: 23,
+    text: 'PREHISTORIA VALLEY — Hold [Space] to charge your Bone Club and press [E] for Goudvis to sniff hidden herbs. Clear all 5 waves to unseal the ruins stairway!',
   },
   {
     col: 27,
     row: 8,
-    text: 'OUDE RUÏNE — Overleef alle 5 golven in het dal om het portaal naar de Spinnenburcht te openen! [1] Vuurbal (As+Was) · [2] Genezing (Wortel+Water).',
+    text: 'ANCIENT RUINS — Beneath these stones lies the Spider Lair. Clear the valley to break the seal! [1] Fireball (Ash+Wax) · [2] Heal (Root+Water).',
   },
 ];
 
@@ -90,4 +94,3 @@ export const SNIFF_SPOTS: SniffSpotDef[] = [
   { col: 16, row: 24, ingredient: 'root' },
   { col: 27, row: 24, ingredient: 'water' },
 ];
-
