@@ -38,6 +38,7 @@ export interface HudState {
   dogHp: number;
   dogMaxHp: number;
   stamina: number; // 0..100
+  hasWeapon: boolean;
   weaponName: string;
   weaponLevel: number; // 1..3
   weaponXp: number;

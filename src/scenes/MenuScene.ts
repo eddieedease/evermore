@@ -178,6 +178,10 @@ export class MenuScene extends Phaser.Scene {
     retroAudio.unlock();
     retroAudio.portalOpen();
     progress.reset();
+    if (zone !== STORY_START_ZONE) {
+      progress.set('brem_quest');
+      progress.set('got_club');
+    }
 
     const carry = ZONE_PRESETS[zone];
     const initData: GameSceneInitData = carry ? { zone, carry } : { zone };

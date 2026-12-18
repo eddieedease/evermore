@@ -70,8 +70,11 @@ function drawHouse(ctx: Ctx, s: HouseStyle): void {
     px(ctx, 23, 5, 2, 2, '#e8c45a');
     px(ctx, 19, 0, 10, 2, s.roofDark);
   } else {
-    px(ctx, 34, 4, 5, 10, '#6b5a52'); // chimney
-    px(ctx, 34, 4, 5, 2, '#8a776d');
+    // Chimney seated firmly into the roof slope (roof covers y >= 15 cleanly)
+    px(ctx, 31, 7, 5, 13, '#5c4c45');
+    px(ctx, 32, 8, 3, 12, '#75635a');
+    px(ctx, 30, 6, 7, 2, s.snow ? '#f4f9fd' : '#8a776d');
+    px(ctx, 31, 8, 5, 1, '#473a34');
   }
   // roof (stepped triangle)
   for (let i = 0; i < 16; i++) {

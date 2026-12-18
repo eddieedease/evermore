@@ -136,7 +136,7 @@ const joris: NpcDef = {
   col: 9,
   row: 5,
   hasNews: () => progress.has('brem_quest') && !progress.has('got_club'),
-  talk: () => {
+  talk: (host) => {
     if (!progress.has('brem_quest')) {
       return say('Hm? I\'m busy right now. Go see Gran Brem first — she was looking for you.');
     }
@@ -147,7 +147,10 @@ const joris: NpcDef = {
           'My finest Bone Club! Heavy, honest, and built to last.',
           'Hold [Space] to charge your swing. The more you fight with it, the stronger your Bone Club becomes.',
         ],
-        onEnd: () => progress.set('got_club'),
+        onEnd: () => {
+          progress.set('got_club');
+          host.floatText(host.hero.x, host.hero.y - 18, '+ BONE CLUB!', '#ffe078');
+        },
       };
     }
     return say('Bring it back in one piece, alright? Or at least most of the pieces.');

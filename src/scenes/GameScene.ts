@@ -183,6 +183,7 @@ export class GameScene extends Phaser.Scene {
   private heroSlowTimer = 0;
   private bossAwake = false;
   private bossSleepTextCd = 0;
+  private unarmedHintCd = 0;
 
   private cursors!: Phaser.Types.Input.Keyboard.CursorKeys;
   private keys!: {
@@ -225,6 +226,14 @@ export class GameScene extends Phaser.Scene {
     this.heroSlowTimer = 0;
     this.bossAwake = false;
     this.bossSleepTextCd = 0;
+    this.unarmedHintCd = 0;
+    // If jumping straight into a later zone (e.g. dev shortcut), ensure the weapon is unlocked
+    const isStartVillage =
+      this.zone === 'village_home' ||
+      (this.zone === 'interior' && (!this.villageId || this.villageId === 'village_home'));
+    if (!isStartVillage) {
+      progress.set('got_club');
+    }
     this.heroTrail.clear();
     this.sniffSpots = [];
     this.enemies = [];
@@ -921,6 +930,7 @@ export class GameScene extends Phaser.Scene {
       if (this.heroSlowTimer === 0) this.hero.clearTint();
     }
     this.bossSleepTextCd = Math.max(0, this.bossSleepTextCd - dt);
+    this.unarmedHintCd = Math.max(0, this.unarmedHintCd - dt);
     this.checkBossSanctumTrigger();
     this.checkPortalEntry();
 
@@ -936,11 +946,25 @@ export class GameScene extends Phaser.Scene {
     }
   }
 
+  private hasWeapon(): boolean {
+    return progress.has('got_club');
+  }
+
   private updateAttackAndChargeInput(dt: number): void {
     // Dog attacks immediately on Space press
     if (this.activeChar === 'dog') {
       if (Phaser.Input.Keyboard.JustDown(this.keys.space)) {
         this.performStandardAttack();
+      }
+      return;
+    }
+
+    // Hero cannot swing or charge until Blacksmith Joris gives the Bone Club!
+    if (!this.hasWeapon()) {
+      if (Phaser.Input.Keyboard.JustDown(this.keys.space) && this.unarmedHintCd <= 0) {
+        this.unarmedHintCd = 1400;
+        retroAudio.armorClink();
+        this.spawnFloatingText(this.hero.x, this.hero.y - 16, 'No weapon yet!', '#cbd5e1');
       }
       return;
     }
@@ -2363,6 +2387,7 @@ export class GameScene extends Phaser.Scene {
       dogHp: Math.ceil(this.dog.hp),
       dogMaxHp: this.dog.maxHp,
       stamina: Math.round(this.stamina),
+      hasWeapon: this.hasWeapon(),
       weaponName: this.weaponName,
       weaponLevel: this.weaponLevel,
       weaponXp: this.weaponXp,

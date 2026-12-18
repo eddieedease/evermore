@@ -49,9 +49,12 @@ const txt = (
 export class HudScene extends Phaser.Scene {
   private heroHpBar!: Phaser.GameObjects.Rectangle;
   private heroHpText!: Phaser.GameObjects.Text;
+  private staminaBarBg!: Phaser.GameObjects.Rectangle;
   private staminaBar!: Phaser.GameObjects.Rectangle;
   private staminaText!: Phaser.GameObjects.Text;
+  private weaponIcon!: Phaser.GameObjects.Image;
   private weaponText!: Phaser.GameObjects.Text;
+  private weaponBarBg!: Phaser.GameObjects.Rectangle;
   private weaponBar!: Phaser.GameObjects.Rectangle;
   private levelText!: Phaser.GameObjects.Text;
   private heroActiveRing!: Phaser.GameObjects.Rectangle;
@@ -160,14 +163,14 @@ export class HudScene extends Phaser.Scene {
     this.heroHpBar = this.add.rectangle(barX, y + 20, PARTY_BAR_W, 5, 0x49c964).setOrigin(0);
     this.heroHpText = this.add.text(right, y + 14, '100/100', txt('#d8f5de')).setOrigin(1, 0);
 
-    this.add.rectangle(barX, y + 29, PARTY_BAR_W, 4, 0x25303d).setOrigin(0);
+    this.staminaBarBg = this.add.rectangle(barX, y + 29, PARTY_BAR_W, 4, 0x25303d).setOrigin(0);
     this.staminaBar = this.add.rectangle(barX, y + 29, PARTY_BAR_W, 4, 0xffd24c).setOrigin(0);
     this.staminaText = this.add.text(right, y + 26, '100%', txt('#ffe89a')).setOrigin(1, 0);
 
     // Weapon row
-    this.add.image(x + 18, y + 46, 'weapon-club');
-    this.weaponText = this.add.text(barX, y + 39, 'Bone Club Lv.1', txt('#9ee7ff'));
-    this.add.rectangle(right - WEAPON_BAR_W, y + 46, WEAPON_BAR_W, 4, 0x222d3b).setOrigin(0);
+    this.weaponIcon = this.add.image(x + 18, y + 46, 'weapon-club');
+    this.weaponText = this.add.text(barX, y + 39, 'No weapon', txt('#7f92a8'));
+    this.weaponBarBg = this.add.rectangle(right - WEAPON_BAR_W, y + 46, WEAPON_BAR_W, 4, 0x222d3b).setOrigin(0);
     this.weaponBar = this.add.rectangle(right - WEAPON_BAR_W, y + 46, 0, 4, 0x5cecff).setOrigin(0);
 
     // Goudvis row
@@ -486,29 +489,42 @@ export class HudScene extends Phaser.Scene {
     this.heroHpBar.fillColor = heroRatio < 0.3 ? 0xe64949 : 0x49c964;
     this.heroHpText.setText(`${state.heroHp}/${state.heroMaxHp}`);
 
-    if (state.isCharging) {
-      this.staminaBar.width = Math.round(PARTY_BAR_W * state.chargeProgress);
-      const colors = [0x62a8e5, 0xffd24c, 0x5cecff, 0xff5e3a];
-      this.staminaBar.fillColor = colors[state.chargeLevel];
-      this.staminaText.setText(state.chargeLevel > 0 ? `CHG L${state.chargeLevel}` : 'LOAD');
-      this.staminaText.setColor(
-        state.chargeLevel >= 3 ? '#ff926b' : state.chargeLevel === 2 ? '#7ef6ff' : '#ffe89a',
-      );
-    } else {
-      const stamRatio = Phaser.Math.Clamp(state.stamina / 100, 0, 1);
-      this.staminaBar.width = Math.round(PARTY_BAR_W * stamRatio);
-      this.staminaBar.fillColor = state.stamina >= 85 ? 0xffd24c : 0x62a8e5;
-      this.staminaText.setText(`${state.stamina}%`);
-      this.staminaText.setColor('#ffe89a');
-    }
+    this.staminaBarBg.setVisible(state.hasWeapon);
+    this.staminaBar.setVisible(state.hasWeapon);
+    this.staminaText.setVisible(state.hasWeapon);
+    this.weaponIcon.setVisible(state.hasWeapon);
+    this.weaponBarBg.setVisible(state.hasWeapon);
+    this.weaponBar.setVisible(state.hasWeapon);
 
-    const isMaxWpn = state.weaponLevel >= 3;
-    this.weaponText.setText(
-      isMaxWpn ? `${state.weaponName} MAX` : `${state.weaponName} Lv.${state.weaponLevel}`,
-    );
-    const wpnRatio = isMaxWpn ? 1 : Phaser.Math.Clamp(state.weaponXp / state.weaponXpToNext, 0, 1);
-    this.weaponBar.width = Math.round(WEAPON_BAR_W * wpnRatio);
-    this.weaponBar.fillColor = isMaxWpn ? 0xff9248 : 0x5cecff;
+    if (state.hasWeapon) {
+      if (state.isCharging) {
+        this.staminaBar.width = Math.round(PARTY_BAR_W * state.chargeProgress);
+        const colors = [0x62a8e5, 0xffd24c, 0x5cecff, 0xff5e3a];
+        this.staminaBar.fillColor = colors[state.chargeLevel];
+        this.staminaText.setText(state.chargeLevel > 0 ? `CHG L${state.chargeLevel}` : 'LOAD');
+        this.staminaText.setColor(
+          state.chargeLevel >= 3 ? '#ff926b' : state.chargeLevel === 2 ? '#7ef6ff' : '#ffe89a',
+        );
+      } else {
+        const stamRatio = Phaser.Math.Clamp(state.stamina / 100, 0, 1);
+        this.staminaBar.width = Math.round(PARTY_BAR_W * stamRatio);
+        this.staminaBar.fillColor = state.stamina >= 85 ? 0xffd24c : 0x62a8e5;
+        this.staminaText.setText(`${state.stamina}%`);
+        this.staminaText.setColor('#ffe89a');
+      }
+
+      const isMaxWpn = state.weaponLevel >= 3;
+      this.weaponText.setText(
+        isMaxWpn ? `${state.weaponName} MAX` : `${state.weaponName} Lv.${state.weaponLevel}`,
+      );
+      this.weaponText.setColor('#9ee7ff');
+      const wpnRatio = isMaxWpn ? 1 : Phaser.Math.Clamp(state.weaponXp / state.weaponXpToNext, 0, 1);
+      this.weaponBar.width = Math.round(WEAPON_BAR_W * wpnRatio);
+      this.weaponBar.fillColor = isMaxWpn ? 0xff9248 : 0x5cecff;
+    } else {
+      this.weaponText.setText('Unarmed');
+      this.weaponText.setColor('#7f92a8');
+    }
 
     this.levelText.setText(`HERO  Lv.${state.level}`);
 
