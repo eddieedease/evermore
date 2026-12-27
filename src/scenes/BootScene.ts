@@ -1,7 +1,6 @@
 import Phaser from 'phaser';
 import { generateAllTextures } from '../assets/pixelArt';
 import { generateEffectTextures } from '../assets/effectArt';
-import { createZoneAnimations, generateZoneTextures } from '../assets/zoneArt';
 import { createGoudvisAnimations, preloadGoudvis } from '../assets/goudvisSheet';
 import { createPeopleAnimations, preloadPeople } from '../assets/peopleSheets';
 import { loadPixelFont } from '../ui/fonts';
@@ -22,10 +21,8 @@ export class BootScene extends Phaser.Scene {
   public create(): void {
     generateAllTextures(this);
     generateEffectTextures(this);
-    generateZoneTextures(this);
     createGoudvisAnimations(this);
     createPeopleAnimations(this);
-    createZoneAnimations(this);
     createSceneryAnimations(this);
     createEnemyAnimations(this);
 

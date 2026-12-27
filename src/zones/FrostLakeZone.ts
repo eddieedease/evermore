@@ -3,19 +3,23 @@ import { TILE_SIZE } from '../world/mapData';
 import {
   FROST_ALTAR_POS,
   FROST_COLS,
+  FROST_DECOR,
   FROST_DOG_SPAWN,
+  FROST_GROUND,
   FROST_HERO_SPAWN,
   FROST_LAYOUT,
   FROST_ROWS,
   FROST_SHARDS,
   FROST_SNIFF_SPOTS,
 } from '../world/frostData';
+import { hash } from '../world/groundPaint';
+import { addBlocker, outdoorMaterials, paintGround, paintThinIce, registerTrees } from '../world/outdoors';
 import { retroAudio } from '../audio/retroAudio';
 import type { EnemyEntity, ZoneController, ZoneHost } from './types';
 
 interface ThinIceTile {
   image: Phaser.GameObjects.Image;
-  water: Phaser.GameObjects.Image;
+  cracks: Phaser.GameObjects.Image;
   blocker: Phaser.Physics.Arcade.Sprite | null;
   state: 'intact' | 'cracking' | 'broken';
   timer: number;
@@ -64,7 +68,7 @@ export class FrostLakeZone implements ZoneController {
   private tiles: string[][] = [];
   private thinIce = new Map<number, ThinIceTile>();
   private waterBlockers!: Phaser.Physics.Arcade.StaticGroup;
-  private gateBlocks: Phaser.Physics.Arcade.Sprite[] = [];
+  private gateBlocks: Array<{ gate: Phaser.GameObjects.Image; body: Phaser.Physics.Arcade.Sprite }> = [];
   private shards: Shard[] = [];
   private icicles: Icicle[] = [];
   private flakes: Array<{ sprite: Phaser.GameObjects.Image; rx: number; ry: number; vx: number; vy: number }> = [];
@@ -77,6 +81,7 @@ export class FrostLakeZone implements ZoneController {
   private dogRescueCd = 0;
   private altarX = 0;
   private altarY = 0;
+  private altar!: Phaser.GameObjects.Sprite;
   private iceHintShown = false;
 
   constructor(host: ZoneHost) {
@@ -88,58 +93,72 @@ export class FrostLakeZone implements ZoneController {
     this.waterBlockers = scene.physics.add.staticGroup();
     this.tiles = FROST_LAYOUT.map((r) => r.split(''));
 
+    scene.add.image(0, 0, paintGround(scene, 'ground-frost', FROST_GROUND, 'snow')).setOrigin(0).setDepth(-20);
+    const thinIce = paintThinIce(scene, 'ground-thin-ice', FROST_GROUND);
+    const trees: Phaser.GameObjects.Image[] = [];
+    const at = (col: number, row: number) => this.tiles[row]?.[col] ?? '#';
+
     for (let row = 0; row < FROST_ROWS; row++) {
       for (let col = 0; col < FROST_COLS; col++) {
-        const ch = this.tiles[row][col];
+        const ch = at(col, row);
         const cx = col * TILE_SIZE + TILE_SIZE / 2;
         const cy = row * TILE_SIZE + TILE_SIZE / 2;
+        if ([-1, 0, 1].some((dy) => [-1, 0, 1].some((dx) => '~t'.includes(at(col + dx, row + dy))))) {
+          scene.add.sprite(cx, cy, 'tile-water', 0).setDepth(-22).setTint(0x8aa6e0).anims.play('water-shimmer');
+        }
 
-        switch (ch) {
-          case 'i':
-            scene.add.image(cx, cy, 'tile-ice').setDepth(-20);
-            break;
-          case '~':
-            scene.add.image(cx, cy, 'tile-frost-water').setDepth(-20);
-            this.addWaterBlocker(cx, cy);
-            break;
-          case 't': {
-            const water = scene.add.image(cx, cy, 'tile-frost-water').setDepth(-21);
-            const image = scene.add.image(cx, cy, 'tile-thin-ice', 0).setDepth(-20);
-            this.thinIce.set(row * FROST_COLS + col, {
-              image,
-              water,
-              blocker: null,
-              state: 'intact',
-              timer: 0,
-            });
-            break;
-          }
-          case '#': {
-            scene.add.image(cx, cy, 'tile-snow').setDepth(-20);
-            const wall = solids.create(cx, cy, 'tile-frost-wall') as Phaser.Physics.Arcade.Sprite;
-            wall.setDepth(cy);
-            wall.refreshBody();
-            break;
-          }
-          case 'G': {
-            scene.add.image(cx, cy, 'tile-snow').setDepth(-20);
-            const gate = solids.create(cx, cy, 'tile-ice-gate') as Phaser.Physics.Arcade.Sprite;
-            gate.setDepth(cy);
-            gate.refreshBody();
-            this.gateBlocks.push(gate);
-            break;
-          }
-          default:
-            scene.add.image(cx, cy, 'tile-snow').setDepth(-20);
+        // The wandering rim of the thin ice, where it spills over other tiles
+        if (ch !== 't' && [[1, 0], [-1, 0], [0, 1], [0, -1]].some(([dx, dy]) => at(col + dx, row + dy) === 't')) {
+          scene.add.image(cx, cy, thinIce, row * FROST_COLS + col).setDepth(-19);
+        }
+        if (ch === '~') this.addWaterBlocker(cx, cy);
+        else if (ch === 't') {
+          const index = row * FROST_COLS + col;
+          this.thinIce.set(index, {
+            image: scene.add.image(cx, cy, thinIce, index).setDepth(-19),
+            cracks: scene.add.image(cx, cy, 'fx-cracks').setDepth(-18).setVisible(false),
+            blocker: null,
+            state: 'intact',
+            timer: 0,
+          });
+        } else if (ch === '#') {
+          addBlocker(solids, cx, cy, TILE_SIZE, TILE_SIZE);
+          const pick = hash(col, row, 81);
+          const border = row === 0 || row === FROST_ROWS - 1 || col === 0 || col === FROST_COLS - 1;
+          // Pines and boulders around the edge, crystals and boulders inside
+          // (not along the bottom, where tall trees would hide the shore)
+          const pine = border && row > 0 && row < FROST_ROWS - 1 && pick > 0.45;
+          const tex = pine
+            ? `tree-snow-${pick > 0.72 ? 1 : 0}`
+            : !border && pick > 0.72
+              ? `crystals-${pick > 0.86 ? 1 : 0}`
+              : `boulder-${Math.floor(pick * 97) % 3}`;
+          const image = scene.add
+            .image(cx + Math.round((hash(col, row, 82) - 0.5) * 4), cy + 11, tex)
+            .setOrigin(0.5, 1)
+            .setFlipX(hash(col, row, 83) > 0.5)
+            .setDepth(cy);
+          if (pine) trees.push(image);
+        } else if (ch === 'G') {
+          const gate = scene.add.image(cx, cy + 10, 'prop-icegate', this.gateBlocks.length).setOrigin(0.5, 1).setDepth(cy);
+          const body = solids.create(cx, cy) as Phaser.Physics.Arcade.Sprite;
+          body.setVisible(false).setSize(TILE_SIZE, TILE_SIZE).refreshBody();
+          this.gateBlocks.push({ gate, body });
         }
       }
     }
+    for (const d of FROST_DECOR) {
+      const [x, bottom] = [d.col * TILE_SIZE, d.row * TILE_SIZE];
+      const image = scene.add.image(x, bottom, d.tex).setOrigin(0.5, 1).setDepth(bottom - 10);
+      if (d.tex.startsWith('tree')) trees.push(image);
+      if (d.solid) addBlocker(solids, x, bottom - 3 - d.solid[1] / 2, d.solid[0], d.solid[1]);
+    }
+    registerTrees(scene, trees);
 
     this.altarX = FROST_ALTAR_POS.col * TILE_SIZE + TILE_SIZE / 2;
     this.altarY = FROST_ALTAR_POS.row * TILE_SIZE + TILE_SIZE / 2;
-    const altar = scene.add.sprite(this.altarX, this.altarY, 'prop-altar', 0);
-    altar.anims.play('altar-glow');
-    altar.setDepth(this.altarY + 6);
+    // Sleeps until the gate melts
+    this.altar = scene.add.sprite(this.altarX, this.altarY + 10, 'prop-altar', 0).setOrigin(0.5, 1).setDepth(this.altarY);
 
     this.shards = FROST_SHARDS.map((s) => {
       const x = s.col * TILE_SIZE + TILE_SIZE / 2;
@@ -160,8 +179,8 @@ export class FrostLakeZone implements ZoneController {
 
     // Gentle snowfall: world-space flakes that wrap around the visible view
     for (let i = 0; i < 40; i++) {
-      const sprite = scene.add.image(0, 0, 'fx-sparkle');
-      sprite.setScale(0.25).setAlpha(0.7).setDepth(9000);
+      const sprite = scene.add.image(0, 0, 'fx-flake');
+      sprite.setScale(i % 3 === 0 ? 1 : 0.6).setAlpha(0.85).setDepth(9000);
       this.flakes.push({
         sprite,
         // position relative to the camera view, in world units
@@ -240,6 +259,21 @@ export class FrostLakeZone implements ZoneController {
     return { ch, col, row };
   }
 
+  /**
+   * What the hero stands on as it is painted, since the edges of the ice and
+   * the holes wander across the tiles.
+   */
+  private footing(x: number, y: number): { ch: string; col: number; row: number } {
+    const tile = this.tileKeyAt(x, y);
+    if (tile.ch === '#' || tile.ch === 'G') return tile;
+    const painted = outdoorMaterials(FROST_GROUND).at(Math.floor(x), Math.floor(y));
+    if (painted === 'grass') return { ...tile, ch: '.' };
+    if (painted === 'water') return { ...tile, ch: '~' };
+    // Thin ice only breaks tile by tile; its rim over a neighbouring tile holds
+    if (painted === 'thin' && this.tiles[tile.row][tile.col] === 't') return tile;
+    return { ...tile, ch: 'i' };
+  }
+
   public adjustHeroVelocity(
     vx: number,
     vy: number,
@@ -253,12 +287,12 @@ export class FrostLakeZone implements ZoneController {
 
     if (!playerControlled) {
       // Following the cat: refuse to step onto thin ice or open water
-      const ahead = this.tileKeyAt(hero.x + vx * 0.18, hero.y + 5 + vy * 0.18);
+      const ahead = this.footing(hero.x + vx * 0.18, hero.y + 5 + vy * 0.18);
       if (ahead.ch === 't' || ahead.ch === '~') return { vx: 0, vy: 0 };
       return { vx, vy };
     }
 
-    const foot = this.tileKeyAt(hero.x, hero.y + 5);
+    const foot = this.footing(hero.x, hero.y + 5);
     if (foot.ch !== 'i') return { vx, vy };
 
     const body = hero.body as Phaser.Physics.Arcade.Body;
@@ -303,6 +337,9 @@ export class FrostLakeZone implements ZoneController {
       const actor = this.host.activeActor();
       if (Phaser.Math.Distance.Between(actor.x, actor.y, this.altarX, this.altarY) < 22) {
         this.won = true;
+        const light = this.host.scene.add.image(this.altarX, this.altarY + 40, 'fx-sunbeam');
+        light.setOrigin(0.5, 1).setDepth(this.altarY + 1).setAlpha(0).setTint(0xffb638);
+        this.host.scene.tweens.add({ targets: light, alpha: 1, duration: 1200 });
         this.host.winGame(
           'THE SUN RETURNS! You place the five Sun Shards upon the Sun Altar and Frost Lake thaws in golden warmth. You and Goudvis have saved EVERMORE! Press [R] to return to the title screen.',
         );
@@ -318,6 +355,7 @@ export class FrostLakeZone implements ZoneController {
           t.state = 'broken';
           t.timer = REFREEZE_MS;
           t.image.setVisible(false);
+          t.cracks.setVisible(false);
           t.blocker = this.addWaterBlocker(t.image.x, t.image.y);
           retroAudio.hit();
           this.splash(t.image.x, t.image.y);
@@ -333,7 +371,6 @@ export class FrostLakeZone implements ZoneController {
           }
           t.state = 'intact';
           t.image.setVisible(true);
-          t.image.setFrame(0);
           t.blocker?.destroy();
           t.blocker = null;
         }
@@ -343,7 +380,7 @@ export class FrostLakeZone implements ZoneController {
 
   private checkHeroFooting(): void {
     const { hero } = this.host;
-    const foot = this.tileKeyAt(hero.x, hero.y + 5);
+    const foot = this.footing(hero.x, hero.y + 5);
 
     if (foot.ch === '.') {
       this.lastSafe = { x: hero.x, y: hero.y };
@@ -355,7 +392,7 @@ export class FrostLakeZone implements ZoneController {
       if (t && t.state === 'intact') {
         t.state = 'cracking';
         t.timer = CRACK_MS;
-        t.image.setFrame(1);
+        t.cracks.setVisible(true);
         retroAudio.armorClink();
         this.host.floatText(hero.x, hero.y - 26, 'CRACK!', '#e6f7ff');
       }
@@ -422,7 +459,8 @@ export class FrostLakeZone implements ZoneController {
     this.gateOpen = true;
     retroAudio.portalOpen();
     this.host.scene.cameras.main.shake(260, 0.004);
-    for (const g of this.gateBlocks) {
+    this.altar.anims.play('altar-glow');
+    for (const { gate: g, body } of this.gateBlocks) {
       for (let i = 0; i < 5; i++) {
         const sp = this.host.scene.add.image(g.x, g.y, 'fx-sparkle');
         sp.setTint(i % 2 ? 0xffd23c : 0xbfe9ff);
@@ -437,6 +475,7 @@ export class FrostLakeZone implements ZoneController {
         });
       }
       g.destroy();
+      body.destroy();
     }
     this.gateBlocks = [];
     this.host.message(

@@ -1,5 +1,10 @@
 import Phaser from 'phaser';
 
+function px(ctx: CanvasRenderingContext2D, x: number, y: number, w: number, h: number, color: string): void {
+  ctx.fillStyle = color;
+  ctx.fillRect(x, y, w, h);
+}
+
 /** Rings on the ground: the charged attack's shockwave and the warning before a slam. */
 export function generateEffectTextures(scene: Phaser.Scene): void {
   // Circular shockwave ring for Lv2 / Lv3 charged weapon attacks (48x48)
@@ -44,7 +49,20 @@ export function generateEffectTextures(scene: Phaser.Scene): void {
     warnTex.refresh();
   }
 
-  for (const key of ['fx-shockwave', 'fx-telegraph']) {
+  // Darkness around a house interior, and the glow at its doorway
+  const dark = scene.textures.createCanvas('tile-dark', 16, 16);
+  if (dark) {
+    px(dark.getContext(), 0, 0, 16, 16, '#1a1410');
+    dark.refresh();
+  }
+  const exit = scene.textures.createCanvas('fx-exit', 16, 6);
+  if (exit) {
+    px(exit.getContext(), 2, 0, 12, 6, 'rgba(255,217,122,0.35)');
+    px(exit.getContext(), 6, 2, 4, 2, 'rgba(255,240,190,0.8)');
+    exit.refresh();
+  }
+
+  for (const key of ['fx-shockwave', 'fx-telegraph', 'tile-dark', 'fx-exit']) {
     scene.textures.get(key).setFilter(Phaser.Textures.FilterMode.NEAREST);
   }
 }

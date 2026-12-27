@@ -3,20 +3,25 @@ import { TILE_SIZE } from '../world/mapData';
 import {
   CRYPT_BRAZIERS,
   CRYPT_COLS,
+  CRYPT_DECOR,
   CRYPT_DOG_SPAWN,
   CRYPT_EXIT_POS,
   CRYPT_HERO_SPAWN,
   CRYPT_LAYOUT,
+  CRYPT_PILLARS,
   CRYPT_ROWS,
   CRYPT_SNIFF_SPOTS,
+  CRYPT_WEBS,
 } from '../world/cryptData';
+import { paintCrypt } from '../world/crypt';
+import { addBlocker } from '../world/outdoors';
 import { retroAudio } from '../audio/retroAudio';
 import type { EnemyEntity, HitSource, ZoneController, ZoneHost } from './types';
 
 interface Brazier {
   x: number;
   y: number;
-  sprite: Phaser.Physics.Arcade.Sprite;
+  sprite: Phaser.GameObjects.Sprite;
   lit: boolean;
   light: Phaser.GameObjects.Light | null;
 }
@@ -32,7 +37,7 @@ interface LightFlash {
 const BRAZIER_SAFE_RADIUS = 64;
 const OIL_DRAIN_PER_SEC = 2.2;
 const OIL_REFILL_PER_SEC = 32;
-const AMBIENT_DARK = 0x16141f;
+const AMBIENT_DARK = 0x1c1a28;
 const AMBIENT_NIGHT_VISION = 0x4a4466;
 const AMBIENT_ALL_LIT = 0x3a3346;
 
@@ -61,6 +66,7 @@ export class ShadowCryptZone implements ZoneController {
   private catEyes: Phaser.GameObjects.Light | null = null;
   private oil = 100;
   private exitOpen = false;
+  private gate: Phaser.GameObjects.Image | null = null;
   private burnTick = 0;
   private hintCd = 0;
   private lowOilWarned = false;
@@ -72,28 +78,49 @@ export class ShadowCryptZone implements ZoneController {
 
   public buildMap(): void {
     const { scene, solids } = this.host;
+    const pillarAt = (col: number, row: number) => CRYPT_PILLARS.some((p) => p.col === col && p.row === row);
+    const floorPlan = CRYPT_LAYOUT.map((line, row) => line.replace(/#/g, (_, col: number) => (pillarAt(col, row) ? '.' : '#')));
+    const ground = paintCrypt(scene, 'crypt-ground', floorPlan, {
+      carpet: { x: 17 * TILE_SIZE + 3, y: 22, w: 2 * TILE_SIZE - 6, h: 23 * TILE_SIZE - 6 },
+      seal: { x: 18 * TILE_SIZE, y: 12.5 * TILE_SIZE, r: 38 },
+    });
+    scene.add.image(0, 0, ground).setOrigin(0).setDepth(-20);
     for (let row = 0; row < CRYPT_ROWS; row++) {
-      const line = CRYPT_LAYOUT[row];
       for (let col = 0; col < CRYPT_COLS; col++) {
-        const cx = col * TILE_SIZE + TILE_SIZE / 2;
-        const cy = row * TILE_SIZE + TILE_SIZE / 2;
-        scene.add.image(cx, cy, 'tile-crypt-floor').setDepth(-20);
-        if (line[col] === '#') {
-          const wall = solids.create(cx, cy, 'tile-crypt-wall') as Phaser.Physics.Arcade.Sprite;
-          wall.setDepth(cy);
-          wall.refreshBody();
-        }
+        if (CRYPT_LAYOUT[row][col] !== '#') continue;
+        addBlocker(solids, (col + 0.5) * TILE_SIZE, (row + 0.5) * TILE_SIZE, TILE_SIZE, TILE_SIZE);
       }
     }
+    for (const p of CRYPT_PILLARS) {
+      const bottom = (p.row + 1) * TILE_SIZE;
+      scene.add.image((p.col + 0.5) * TILE_SIZE, bottom + 3, p.broken ? 'crypt-pillar-broken' : 'crypt-pillar').setOrigin(0.5, 1).setDepth(bottom - 6);
+    }
+    for (const d of CRYPT_DECOR) {
+      const [x, bottom] = [d.col * TILE_SIZE, d.row * TILE_SIZE];
+      const onWall = d.tex === 'prop-banner' || d.tex === 'prop-niche';
+      const flat = d.tex === 'prop-bones' || d.tex === 'prop-coffin';
+      scene.add
+        .image(x, bottom, d.tex)
+        .setOrigin(0.5, 1)
+        .setFlipX(!!d.flip)
+        .setDepth(onWall ? -16 : flat ? -14 : bottom - 10);
+      if (d.solid) addBlocker(solids, x, bottom - 3 - d.solid[1] / 2, d.solid[0], d.solid[1]);
+    }
+    for (const web of CRYPT_WEBS) {
+      scene.add
+        .image(web.col * TILE_SIZE, web.row * TILE_SIZE, 'prop-web')
+        .setOrigin(web.flip ? 1 : 0, 0)
+        .setFlipX(!!web.flip)
+        .setDepth(-13);
+    }
+    // The sealed stairway north
+    this.gate = scene.add.image(18 * TILE_SIZE, 27, 'prop-cryptgate', 0).setOrigin(0.5, 1).setDepth(-15);
 
     this.braziers = CRYPT_BRAZIERS.map((b) => {
       const x = b.col * TILE_SIZE + TILE_SIZE / 2;
       const y = b.row * TILE_SIZE + TILE_SIZE / 2;
-      const sprite = solids.create(x, y - 2, 'prop-brazier', 0) as Phaser.Physics.Arcade.Sprite;
-      sprite.setDepth(y + 4);
-      const body = sprite.body as Phaser.Physics.Arcade.StaticBody;
-      body.setSize(10, 6);
-      body.setOffset(3, 13);
+      const sprite = scene.add.sprite(x, y + 10, 'prop-brazier', 0).setOrigin(0.5, 1).setDepth(y + 4);
+      addBlocker(solids, x, y + 4, 14, 7);
       return { x, y, sprite, lit: false, light: null };
     });
   }
@@ -142,7 +169,7 @@ export class ShadowCryptZone implements ZoneController {
       const flicker = Math.sin(this.time * 0.013) * 3 + Math.sin(this.time * 0.031) * 2;
       this.lantern.setPosition(hero.x, hero.y - 4);
       this.lantern.setRadius(this.lanternRadius() + flicker);
-      this.lantern.setIntensity(0.9 + this.oil / 120);
+      this.lantern.setIntensity(0.8 + this.oil / 170);
     }
 
     // Cat night vision
@@ -289,6 +316,7 @@ export class ShadowCryptZone implements ZoneController {
 
   private openExit(): void {
     this.exitOpen = true;
+    this.gate?.setFrame(1);
     const x = CRYPT_EXIT_POS.col * TILE_SIZE + TILE_SIZE / 2;
     const y = CRYPT_EXIT_POS.row * TILE_SIZE + TILE_SIZE / 2;
     this.host.scene.lights.addLight(x, y, 90, 0xb48cff, 1.6);

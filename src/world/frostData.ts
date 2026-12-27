@@ -72,3 +72,24 @@ export const FROST_SNIFF_SPOTS: Array<{ col: number; row: number; ingredient: In
   { col: 34, row: 10, ingredient: 'water' },
   { col: 18, row: 25, ingredient: 'root' },
 ];
+
+/** The same map for painting the ground: boulders and the gate stand on snow, or on the ice around them. */
+export const FROST_GROUND: string[] = FROST_LAYOUT.map((line, row) =>
+  line.replace(/[#G]/g, (_, col: number) => (row >= 3 && row <= 23 && col >= 5 && col <= 31 ? 'i' : '.')),
+);
+
+/** Along the shore; x and y are the bottom centre, in tiles. */
+export const FROST_DECOR: Array<{ tex: string; col: number; row: number; solid?: [number, number] }> = [
+  { tex: 'prop-snowcat', col: 20.6, row: 25.6, solid: [14, 7] },
+  { tex: 'bush-snow-0', col: 3, row: 13.4, solid: [20, 8] },
+  { tex: 'bush-snow-1', col: 24, row: 26.4, solid: [20, 8] },
+  { tex: 'bush-snow-1', col: 34.6, row: 18, solid: [20, 8] },
+  { tex: 'crystals-0', col: 34.3, row: 2.4, solid: [20, 7] },
+  { tex: 'crystals-1', col: 38.2, row: 2.4, solid: [20, 7] },
+  { tex: 'crystals-1', col: 2.4, row: 21.6, solid: [20, 7] },
+  { tex: 'crystals-0', col: 38, row: 17.8, solid: [20, 7] },
+  { tex: 'tree-snow-0', col: 3, row: 18.4, solid: [12, 8] },
+  { tex: 'tree-snow-1', col: 6, row: 26.6, solid: [12, 8] },
+  { tex: 'tree-snow-0', col: 33.4, row: 25.8, solid: [12, 8] },
+  { tex: 'tree-snow-1', col: 34, row: 22.4, solid: [12, 8] },
+];
