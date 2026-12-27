@@ -1,6 +1,6 @@
 import Phaser from 'phaser';
 import { generateAllTextures } from '../assets/pixelArt';
-import { generateBossAndWeaponTextures } from '../assets/bossArt';
+import { generateEffectTextures } from '../assets/effectArt';
 import { createZoneAnimations, generateZoneTextures } from '../assets/zoneArt';
 import { createGoudvisAnimations, preloadGoudvis } from '../assets/goudvisSheet';
 import { createPeopleAnimations, preloadPeople } from '../assets/peopleSheets';
@@ -21,9 +21,8 @@ export class BootScene extends Phaser.Scene {
 
   public create(): void {
     generateAllTextures(this);
-    generateBossAndWeaponTextures(this);
+    generateEffectTextures(this);
     generateZoneTextures(this);
-    this.createAnimations();
     createGoudvisAnimations(this);
     createPeopleAnimations(this);
     createZoneAnimations(this);
@@ -32,17 +31,5 @@ export class BootScene extends Phaser.Scene {
 
     // Text is rasterised once at creation, so the pixel font must be ready first
     void loadPixelFont().then(() => this.scene.start('MenuScene'));
-  }
-
-  private createAnimations(): void {
-    this.anims.create({
-      key: 'portal-swirl',
-      frames: this.anims.generateFrameNumbers('prop-portal', {
-        start: 0,
-        end: 1,
-      }),
-      frameRate: 5,
-      repeat: -1,
-    });
   }
 }

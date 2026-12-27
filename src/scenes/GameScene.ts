@@ -11,7 +11,8 @@ import {
   SNIFF_SPOTS,
   type SignDef,
 } from '../world/mapData';
-import { buildOutdoors, fadeTrees, paintGround } from '../world/outdoors';
+import { buildOutdoors, fadeTrees } from '../world/outdoors';
+import { paintCave } from '../world/cave';
 import {
   ARENA_COLS,
   ARENA_ROWS,
@@ -24,6 +25,8 @@ import {
   ARENA_WEB_GATE_COLS,
   ARENA_BOSS_TRIGGER_ROW,
   ARENA_NORTH_EXIT_COLS,
+  ARENA_DECOR,
+  ARENA_WEBS,
 } from '../world/bossArenaData';
 import { DogCompanion, type SniffSpot } from '../entities/DogCompanion';
 import { Breadcrumbs } from '../entities/Breadcrumbs';
@@ -181,6 +184,9 @@ export class GameScene extends Phaser.Scene {
   private boss: SpiderBoss | null = null;
   private webGateSprites: Phaser.Physics.Arcade.Sprite[] = [];
   private webGateOpen = false;
+  /** Looks further north during the boss fight, so all of Thraxx is in view. */
+  private cameraLift = 0;
+  private caveGround?: Phaser.GameObjects.Image;
   private arenaNorthExitWalls: Phaser.Physics.Arcade.Sprite[] = [];
   private northExitOpen = false;
   /** Stats the player entered the current field with (used for retries). */
@@ -235,6 +241,7 @@ export class GameScene extends Phaser.Scene {
     this.boss = null;
     this.webGateSprites = [];
     this.webGateOpen = false;
+    this.cameraLift = 0;
     this.arenaNorthExitWalls = [];
     this.northExitOpen = false;
     this.zoneCtl = null;
@@ -445,38 +452,35 @@ export class GameScene extends Phaser.Scene {
   }
 
   private buildBossArenaMap(): void {
+    this.caveGround = this.add.image(0, 0, paintCave(this, 'cave-lair', ARENA_LAYOUT)).setOrigin(0).setDepth(-20);
     for (let row = 0; row < ARENA_ROWS; row++) {
-      const line = ARENA_LAYOUT[row];
       for (let col = 0; col < ARENA_COLS; col++) {
-        const ch = line[col];
-        const cx = col * TILE_SIZE + TILE_SIZE / 2;
-        const cy = row * TILE_SIZE + TILE_SIZE / 2;
-
-        this.add
-          .image(cx, cy, ch === 'R' ? 'tile-ruin-floor' : 'tile-cavern-floor')
-          .setDepth(-20);
-
-        if (ch === '#') {
-          const wall = this.solids.create(
-            cx,
-            cy,
-            'tile-cavern-wall',
-          ) as Phaser.Physics.Arcade.Sprite;
-          wall.setDepth(cy);
-          wall.refreshBody();
-
-          if (row === 0 && ARENA_NORTH_EXIT_COLS.includes(col)) {
-            this.arenaNorthExitWalls.push(wall);
-          }
-        }
+        if (ARENA_LAYOUT[row][col] !== '#') continue;
+        const wall = this.solids.create(
+          col * TILE_SIZE + TILE_SIZE / 2,
+          row * TILE_SIZE + TILE_SIZE / 2,
+        ) as Phaser.Physics.Arcade.Sprite;
+        wall.setVisible(false).setSize(TILE_SIZE, TILE_SIZE).refreshBody();
+        if (row === 0 && ARENA_NORTH_EXIT_COLS.includes(col)) this.arenaNorthExitWalls.push(wall);
       }
     }
-
-    // Place southern stone stairs decoration showing where you descended from Prehistoria Valley
-    this.add
-      .image(11.5 * TILE_SIZE + TILE_SIZE / 2, 38.5 * TILE_SIZE, 'fx-exit')
-      .setDepth(-15)
-      .setAlpha(0.65);
+    for (const d of ARENA_DECOR) {
+      const flat = d.tex === 'prop-stairs' || d.tex === 'prop-bones';
+      this.add
+        .image(d.col * TILE_SIZE, d.row * TILE_SIZE, d.tex)
+        .setOrigin(0.5, 1)
+        .setFlipX(!!d.flip)
+        .setDepth(flat ? -15 : d.row * TILE_SIZE - 10);
+    }
+    for (const web of ARENA_WEBS) {
+      this.add
+        .image(web.col * TILE_SIZE, web.row * TILE_SIZE, 'prop-web')
+        .setOrigin(web.flip ? 1 : 0, 0)
+        .setFlipX(!!web.flip)
+        .setDepth(-14);
+    }
+    // Daylight from the valley on the stairs you came down
+    this.add.image(12 * TILE_SIZE, 41 * TILE_SIZE, 'fx-sunbeam').setOrigin(0.5, 1).setFlipY(true).setDepth(900);
 
     // Seal the archway between the Approach Cavern and Thraxx's Boss Chamber with spider webbing
     this.sealWebGate();
@@ -485,14 +489,16 @@ export class GameScene extends Phaser.Scene {
   private sealWebGate(): void {
     this.clearWebGate();
     const gy = ARENA_WEB_GATE_ROW * TILE_SIZE + TILE_SIZE / 2;
-    for (const col of ARENA_WEB_GATE_COLS) {
+    ARENA_WEB_GATE_COLS.forEach((col, i) => {
       const gx = col * TILE_SIZE + TILE_SIZE / 2;
-      const gate = this.solids.create(gx, gy, 'prop-gate') as Phaser.Physics.Arcade.Sprite;
-      gate.setTint(0xe4d6ff);
+      const gate = this.solids.create(gx, gy, 'prop-webgate', i) as Phaser.Physics.Arcade.Sprite;
       gate.setDepth(gy + 4);
-      gate.refreshBody();
+      const body = gate.body as Phaser.Physics.Arcade.StaticBody;
+      body.setSize(TILE_SIZE, TILE_SIZE);
+      body.position.set(gx - TILE_SIZE / 2, gy - TILE_SIZE / 2);
+      body.updateCenter();
       this.webGateSprites.push(gate);
-    }
+    });
   }
 
   private clearWebGate(): void {
@@ -1180,7 +1186,7 @@ export class GameScene extends Phaser.Scene {
     this.heroTrail.clear();
 
     const target = this.activeChar === 'hero' ? this.hero : this.dog.sprite;
-    this.cameras.main.startFollow(target, true, 0.14, 0.14);
+    this.cameras.main.startFollow(target, true, 0.14, 0.14, 0, this.cameraLift);
     this.spawnFloatingText(
       target.x,
       target.y - 16,
@@ -1842,6 +1848,8 @@ export class GameScene extends Phaser.Scene {
       const actor = this.activeChar === 'hero' ? this.hero : this.dog.sprite;
       if (actor.y <= ARENA_BOSS_TRIGGER_ROW * TILE_SIZE) {
         this.bossAwake = true;
+        this.cameraLift = 45;
+        this.cameras.main.setFollowOffset(0, this.cameraLift);
         // Pull companion inside the chamber if still behind the archway
         if (this.hero.y > 16 * TILE_SIZE) {
           this.hero.setPosition(12 * TILE_SIZE, 14.5 * TILE_SIZE);
@@ -2051,8 +2059,9 @@ export class GameScene extends Phaser.Scene {
     this.time.delayedCall(1400, () => {
       if (this.gameOver) return;
       this.northExitOpen = true;
+      this.cameraLift = 0;
+      this.cameras.main.setFollowOffset(0, 0);
       for (const wall of this.arenaNorthExitWalls) {
-        this.add.image(wall.x, wall.y, paintGround(this, 'ground-patch', ['.'], 'moss')).setDepth(-18);
         for (let i = 0; i < 4; i++) {
           const sp = this.add.image(
             wall.x + Phaser.Math.Between(-6, 6),
@@ -2071,11 +2080,16 @@ export class GameScene extends Phaser.Scene {
         wall.destroy();
       }
       this.arenaNorthExitWalls = [];
+      const [from, to] = [ARENA_NORTH_EXIT_COLS[0], ARENA_NORTH_EXIT_COLS.length];
+      const opened = [
+        ARENA_LAYOUT[0].slice(0, from) + 'G'.repeat(to) + ARENA_LAYOUT[0].slice(from + to),
+        ...ARENA_LAYOUT.slice(1),
+      ];
+      this.caveGround?.setTexture(paintCave(this, 'cave-lair-open', opened));
 
       // Warm daylight beacon marking the exit tunnel to Mossvale
       const exitX = 12 * TILE_SIZE;
-      const exitY = 0.8 * TILE_SIZE;
-      const glow = this.add.image(exitX, exitY, 'fx-exit').setScale(2, 1.4).setDepth(-10);
+      const glow = this.add.image(exitX, 0, 'fx-sunbeam').setOrigin(0.5, 0).setDepth(900);
       this.tweens.add({
         targets: glow,
         alpha: 0.55,

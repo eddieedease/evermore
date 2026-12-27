@@ -37,6 +37,44 @@ export const ARENA_LAYOUT: string[] = new GridBuilder(ARENA_COLS, ARENA_ROWS, '#
   .rect(9, 35, 14, 38, 'R')
   .build();
 
+/** Purely for looks, along the walls. x and y are the bottom centre, in tiles. */
+export const ARENA_DECOR: Array<{ tex: string; col: number; row: number; flip?: boolean }> = [
+  // Entry and approach hall
+  { tex: 'prop-stairs', col: 12, row: 39.6 },
+  { tex: 'prop-mushrooms-0', col: 10, row: 36.2 },
+  { tex: 'prop-bones', col: 13.6, row: 35.9 },
+  { tex: 'prop-stalagmite-0', col: 3, row: 34.6 },
+  { tex: 'prop-stalagmite-1', col: 21, row: 34.6 },
+  { tex: 'prop-mushrooms-1', col: 5.6, row: 34.2 },
+  { tex: 'prop-eggs', col: 19, row: 34.4 },
+  { tex: 'prop-cocoon', col: 3.4, row: 23.4 },
+  { tex: 'prop-cocoon', col: 19.4, row: 23.2, flip: true },
+  { tex: 'prop-eggs', col: 21.8, row: 27.2, flip: true },
+  { tex: 'prop-bones', col: 2, row: 28.6 },
+  { tex: 'prop-mushrooms-0', col: 22, row: 29.6 },
+  { tex: 'prop-mushrooms-1', col: 8.8, row: 22.6 },
+  { tex: 'prop-mushrooms-0', col: 8.6, row: 32.4 },
+  { tex: 'prop-bones', col: 15.3, row: 26.8, flip: true },
+  // Thraxx's sanctum
+  { tex: 'prop-stalagmite-1', col: 1.9, row: 9.2 },
+  { tex: 'prop-stalagmite-0', col: 22.1, row: 9 },
+  { tex: 'prop-eggs', col: 2.4, row: 11.8 },
+  { tex: 'prop-eggs', col: 21.4, row: 11.6, flip: true },
+  { tex: 'prop-bones', col: 5, row: 15.8 },
+  { tex: 'prop-bones', col: 19.2, row: 15.6, flip: true },
+  { tex: 'prop-mushrooms-1', col: 2, row: 16.4 },
+  { tex: 'prop-mushrooms-0', col: 22, row: 16.4 },
+];
+
+/** Cobwebs in the upper corners of the rooms: left edge (or right, when flipped) and top, in tiles. */
+export const ARENA_WEBS: Array<{ col: number; row: number; flip?: boolean }> = [
+  { col: 1, row: 0.9 },
+  { col: 23, row: 0.9, flip: true },
+  { col: 2, row: 20.8 },
+  { col: 22, row: 20.8, flip: true },
+  { col: 9, row: 34.8 },
+];
+
 /** Spawn at the bottom of the cavern stairs coming from Prehistoria Valley. */
 export const ARENA_HERO_SPAWN = { col: 11.5, row: 37 };
 export const ARENA_DOG_SPAWN = { col: 10, row: 37.5 };

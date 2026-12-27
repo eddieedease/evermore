@@ -16,6 +16,10 @@ export interface BossHitResult {
   defeated: boolean;
 }
 
+/** Frames of boss-head; add 4 for the cracked, furious second half of the fight. */
+const HEAD = { calm: 0, roar: 1, hurt: 2, sleep: 3 };
+const ARM_RINGS = 9;
+
 /**
  * Giant SNES-style Top-of-Screen Ribcage Spider Boss ("Pantser-Spin Thraxx")
  * Inspired by Secret of Evermore's iconic top-of-screen ribcage insect boss!
@@ -33,12 +37,15 @@ export class SpiderBoss {
   public readonly heartY: number;
 
   private readonly scene: Phaser.Scene;
-  private shell: Phaser.GameObjects.Image;
-  private heart: Phaser.GameObjects.Image;
-  private ribLeft: Phaser.GameObjects.Image;
-  private ribRight: Phaser.GameObjects.Image;
-  private clawLeft: Phaser.GameObjects.Image;
-  private clawRight: Phaser.GameObjects.Image;
+  private readonly shell: Phaser.GameObjects.Image;
+  private readonly head: Phaser.GameObjects.Image;
+  private readonly heart: Phaser.GameObjects.Image;
+  private readonly ribLeft: Phaser.GameObjects.Image;
+  private readonly ribRight: Phaser.GameObjects.Image;
+  private readonly clawLeft: Phaser.GameObjects.Image;
+  private readonly clawRight: Phaser.GameObjects.Image;
+  /** Loose armour rings that connect each claw to its shoulder. */
+  private readonly arms: Array<{ claw: Phaser.GameObjects.Image; side: number; rings: Phaser.GameObjects.Image[] }>;
   private bodyBlocker: Phaser.Physics.Arcade.Image;
 
   private chestTimer = 3600;
@@ -46,6 +53,9 @@ export class SpiderBoss {
   private venomTimer = 3800;
   private spiderlingTimer = 6500;
   private animTime = 0;
+  /** Time left with its mouth open, or flinching. */
+  private roarMs = 0;
+  private hurtMs = 0;
 
   private clawBusy = false;
   private activeTelegraphs: Phaser.GameObjects.Image[] = [];
@@ -63,26 +73,21 @@ export class SpiderBoss {
     this.heartX = x;
     this.heartY = y + 10;
 
-    // Main huge carapace spanning the upper cavern
-    this.shell = scene.add.image(x, y, 'boss-shell');
-    this.shell.setDepth(40);
-
-    // Beating crimson heart inside the chest cavity
-    this.heart = scene.add.image(this.heartX, this.heartY, 'boss-heart');
-    this.heart.setDepth(45);
-    this.heart.setAlpha(0.35);
-
-    // Ribcage doors that physically slide open and closed
-    this.ribLeft = scene.add.image(x - 16, y + 10, 'boss-rib-left');
-    this.ribLeft.setDepth(52);
-    this.ribRight = scene.add.image(x + 16, y + 10, 'boss-rib-right');
-    this.ribRight.setDepth(52);
-
-    // Articulated giant front claws
-    this.clawLeft = scene.add.image(x - 66, y + 36, 'boss-claw-left');
-    this.clawLeft.setDepth(130);
-    this.clawRight = scene.add.image(x + 66, y + 36, 'boss-claw-right');
-    this.clawRight.setDepth(130);
+    // Drawn by tools/draw_lair.py. Asleep until the fight starts.
+    this.shell = scene.add.image(x, y, 'boss-shell', 0).setDepth(40);
+    this.heart = scene.add.image(this.heartX, this.heartY, 'boss-heart', 0).setDepth(45);
+    this.ribLeft = scene.add.image(x - 16, y + 10, 'boss-rib').setDepth(52);
+    this.ribRight = scene.add.image(x + 16, y + 10, 'boss-rib').setFlipX(true).setDepth(52);
+    this.head = scene.add.image(x, y - 22, 'boss-head', HEAD.sleep).setDepth(54);
+    // Anchored so that the points of the claw are 24 below its position
+    this.clawLeft = scene.add.image(x - 66, y + 36, 'boss-claw', 0).setOrigin(0.5, 40 / 64).setDepth(130);
+    this.clawRight = scene.add.image(x + 66, y + 36, 'boss-claw', 0).setOrigin(0.5, 40 / 64).setFlipX(true).setDepth(130);
+    this.arms = [this.clawLeft, this.clawRight].map((claw, i) => ({
+      claw,
+      side: i === 0 ? -1 : 1,
+      rings: Array.from({ length: ARM_RINGS }, () => scene.add.image(x, y, 'boss-arm')),
+    }));
+    this.layoutArms();
 
     // Static collision bar so player & dog can stand right below the ribcage
     this.bodyBlocker = solids.create(x, y - 6) as Phaser.Physics.Arcade.Image;
@@ -107,24 +112,16 @@ export class SpiderBoss {
 
     this.animTime += dt;
 
-    // Organic breathing & pulsing heart animation
-    const breath = Math.sin(this.animTime * 0.004) * 1.5;
-    this.shell.setY(this.y + breath);
-
-    if (this.chestOpen) {
-      const pulse = 1 + Math.sin(this.animTime * 0.015) * 0.14;
-      this.heart.setScale(pulse);
-      this.heart.setAlpha(1);
-    } else {
-      this.heart.setScale(0.9);
-      this.heart.setAlpha(0.28);
-    }
+    this.roarMs = Math.max(0, this.roarMs - dt);
+    this.hurtMs = Math.max(0, this.hurtMs - dt);
+    this.animate();
 
     if (!this.clawBusy) {
       const bob = Math.sin(this.animTime * 0.005) * 3;
       this.clawLeft.setPosition(this.x - 66, this.y + 36 + bob);
       this.clawRight.setPosition(this.x + 66, this.y + 36 - bob);
     }
+    this.layoutArms();
 
     // 1. Ribcage Open / Close Cycle
     this.chestTimer -= dt;
@@ -172,8 +169,52 @@ export class SpiderBoss {
     }
   }
 
+  /** Breathing, shifting legs, the beating heart and the look on its face. */
+  private animate(): void {
+    const furious = this.isPhase2();
+    const breath = Math.round(Math.sin(this.animTime * 0.004) * 1.5);
+    this.shell.setY(this.y + breath);
+    this.shell.setFrame((Math.floor(this.animTime / (furious ? 130 : 220)) % 4) + (furious ? 4 : 0));
+    this.head.setY(this.y - 22 + Math.round(Math.sin(this.animTime * 0.004 - 0.7) * 2) + (this.hurtMs > 0 ? 2 : 0));
+    const mood = this.hurtMs > 0 ? HEAD.hurt : this.roarMs > 0 ? HEAD.roar : HEAD.calm;
+    this.head.setFrame(mood + (furious ? 4 : 0));
+    for (const part of [this.heart, this.ribLeft, this.ribRight]) part.setY(this.y + 10 + breath);
+
+    // Lub-dub, faster once the heart lies open
+    const beat = (this.animTime / (this.chestOpen ? 460 : 900)) % 1;
+    this.heart.setFrame(beat < 0.16 ? 1 : beat < 0.3 ? 0 : beat < 0.42 ? 2 : 0);
+    if (this.hurtMs <= 0) {
+      if (this.chestOpen) this.heart.clearTint();
+      else this.heart.setTint(0x7a5a70);
+    }
+  }
+
+  /** Strings the rings along a curve from the shoulder to the top of the claw. */
+  private layoutArms(): void {
+    for (const { claw, side, rings } of this.arms) {
+      claw.setDepth(Math.max(130, claw.y + 20));
+      const sx = this.x + side * 38;
+      const sy = this.y - 4;
+      const ex = claw.x;
+      const ey = claw.y - 34;
+      // The elbow swings outwards when the claw reaches in, to keep the heart in view
+      const mx = side > 0 ? Math.max((sx + ex) / 2 + 12, this.x + 78) : Math.min((sx + ex) / 2 - 12, this.x - 78);
+      const my = Math.min(sy, ey) - 10;
+      rings.forEach((ring, i) => {
+        const t = i / (rings.length - 1);
+        const u = 1 - t;
+        ring.setPosition(
+          Math.round(u * u * sx + 2 * u * t * mx + t * t * ex),
+          Math.round(u * u * sy + 2 * u * t * my + t * t * ey),
+        );
+        ring.setDepth(claw.depth - 1);
+      });
+    }
+  }
+
   private openChest(onChanged: (open: boolean) => void): void {
     this.chestOpen = true;
+    this.roarMs = 700;
     this.chestTimer = this.isPhase2() ? 4500 : 5400;
     retroAudio.bossChestOpen();
     this.scene.cameras.main.shake(160, 0.005);
@@ -275,6 +316,7 @@ export class SpiderBoss {
             );
 
             if (this.defeated) return;
+            claw.setFrame(1);
             retroAudio.bossSlam();
             this.scene.cameras.main.shake(170, 0.007);
 
@@ -296,6 +338,7 @@ export class SpiderBoss {
             // Pause briefly then retract claw
             this.scene.time.delayedCall(420, () => {
               if (this.defeated) return;
+              claw.setFrame(0);
               this.scene.tweens.add({
                 targets: claw,
                 x: homeX,
@@ -315,6 +358,7 @@ export class SpiderBoss {
 
   private fireVenomVolley(targetX: number, targetY: number): void {
     retroAudio.bossSpit();
+    this.roarMs = 420;
     const baseAngle = Phaser.Math.Angle.Between(
       this.heartX,
       this.heartY + 14,
@@ -427,8 +471,8 @@ export class SpiderBoss {
 
     // Uncharged hit on closed bone ribcage clinks off!
     retroAudio.armorClink();
-    this.ribLeft.setTint(0xffffff);
-    this.ribRight.setTint(0xffffff);
+    this.ribLeft.setTint(0xffffff).setTintMode(Phaser.TintModes.FILL);
+    this.ribRight.setTint(0xffffff).setTintMode(Phaser.TintModes.FILL);
     this.scene.time.delayedCall(90, () => {
       this.ribLeft.clearTint();
       this.ribRight.clearTint();
@@ -447,7 +491,8 @@ export class SpiderBoss {
     retroAudio.hit();
 
     if (toHeart) {
-      this.heart.setTint(0xffffff);
+      this.hurtMs = 260;
+      this.heart.setTint(0xffffff).setTintMode(Phaser.TintModes.FILL);
       this.shell.setTint(0xff9eb0);
       this.scene.cameras.main.shake(120, 0.006);
       this.scene.time.delayedCall(120, () => {
@@ -500,20 +545,27 @@ export class SpiderBoss {
       });
     }
 
-    const parts = [
+    // It sags, eyes shut, and fades away
+    this.head.setFrame(HEAD.hurt + 4);
+    this.heart.setFrame(0);
+    this.scene.time.delayedCall(120, () => this.heart.setTint(0x7a5a70).setTintMode(Phaser.TintModes.MULTIPLY));
+    const parts = this.parts();
+    this.scene.tweens.killTweensOf(parts);
+    this.scene.tweens.add({ targets: parts, y: '+=10', duration: 1100, ease: 'Bounce.easeOut' });
+    this.scene.tweens.add({ targets: parts, alpha: 0, delay: 1000, duration: 800 });
+  }
+
+  private parts(): Phaser.GameObjects.Image[] {
+    return [
       this.shell,
+      this.head,
       this.heart,
       this.ribLeft,
       this.ribRight,
       this.clawLeft,
       this.clawRight,
+      ...this.arms.flatMap((a) => a.rings),
     ];
-    this.scene.tweens.add({
-      targets: parts,
-      alpha: 0,
-      delay: 700,
-      duration: 900,
-    });
   }
 
   public clearProjectiles(): void {
@@ -529,12 +581,7 @@ export class SpiderBoss {
 
   public destroy(): void {
     this.clearProjectiles();
-    this.shell.destroy();
-    this.heart.destroy();
-    this.ribLeft.destroy();
-    this.ribRight.destroy();
-    this.clawLeft.destroy();
-    this.clawRight.destroy();
+    for (const part of this.parts()) part.destroy();
     this.bodyBlocker.destroy();
   }
 }

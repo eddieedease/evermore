@@ -60,10 +60,12 @@ In the magic ring: arrows or A/D turn it, Space, Enter or E casts the spell at t
 | `src/magic/spells.ts` | Spell list: names, costs, icons |
 | `src/ui/RingMenu.ts` | The ring menu |
 | `src/state/` | Story flags and save slots |
-| `src/assets/` | Thraxx, caves, the crypt and Frost Lake, still drawn in code |
+| `src/assets/` | The crypt and Frost Lake, still drawn in code |
 | `src/assets/sprites/` | PNG sprite sheets: Goudvis, the hero and villagers (made by the scripts in `tools/`) |
 | `src/assets/scenery/` | PNG houses, trees, props and furniture (made by `tools/draw_scenery.py`) |
 | `src/assets/enemies/` | PNG enemy animations and projectiles (made by `tools/draw_enemies.py`) |
+| `src/assets/lair/` | PNG parts of Thraxx, webs and cave props (made by `tools/draw_lair.py`) |
+| `src/world/cave.ts` | Paints the Spider Lair's floor and cliffs |
 | `src/combat/enemyAnimation.ts` | Chooses when an enemy walks, winds up, attacks or flinches |
 | `src/world/outdoors.ts` | Paints grass, paths and shores for the villages and the valley, and plants the trees |
 | `src/audio/` | Sound effects and music, generated with Web Audio |
