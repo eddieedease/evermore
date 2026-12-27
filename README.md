@@ -60,8 +60,10 @@ In the magic ring: arrows or A/D turn it, Space, Enter or E casts the spell at t
 | `src/magic/spells.ts` | Spell list: names, costs, icons |
 | `src/ui/RingMenu.ts` | The ring menu |
 | `src/state/` | Story flags and save slots |
-| `src/assets/` | Sprites and tiles, drawn in code |
+| `src/assets/` | Enemies, caves, the crypt and Frost Lake, still drawn in code |
 | `src/assets/sprites/` | PNG sprite sheets: Goudvis, the hero and villagers (made by the scripts in `tools/`) |
+| `src/assets/scenery/` | PNG houses, trees, props and furniture (made by `tools/draw_scenery.py`) |
+| `src/world/outdoors.ts` | Paints grass, paths and shores for the villages and the valley, and plants the trees |
 | `src/audio/` | Sound effects and music, generated with Web Audio |
 
 To jump straight to a later area, run `npm run dev` and enter this in the browser console on the title screen. Nothing is saved in that mode.

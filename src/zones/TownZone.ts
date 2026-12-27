@@ -15,6 +15,7 @@ import { progress } from '../state/progress';
 import { retroAudio } from '../audio/retroAudio';
 import { pixelText } from '../ui/fonts';
 import { npcFrame } from '../assets/peopleSheets';
+import { addBlocker, buildOutdoors } from '../world/outdoors';
 import type { ZoneController, ZoneHost } from './types';
 
 interface NpcObj {
@@ -42,11 +43,9 @@ interface Trigger {
 }
 
 const TALK_RANGE = 26;
-const THEME_TINT: Record<VillageDef['theme'], { ground?: number; tree?: number }> = {
-  green: {},
-  moss: { ground: 0xb4cfa6, tree: 0x9fbf8c },
-  snow: {},
-};
+/** Solid part of a house: the walls, and enough roof to never hide a hero behind it. */
+const HOUSE_WIDTH = 70;
+const HOUSE_DEPTH = 62;
 
 /**
  * Peaceful story areas: a village exterior or the inside of one of its houses.
@@ -110,50 +109,7 @@ export class TownZone implements ZoneController {
   private buildVillage(): void {
     const { scene, solids } = this.host;
     const v = this.village;
-    const tint = THEME_TINT[v.theme];
-
-    for (let row = 0; row < v.rows; row++) {
-      for (let col = 0; col < v.cols; col++) {
-        const ch = v.layout[row][col];
-        const cx = col * TILE_SIZE + TILE_SIZE / 2;
-        const cy = row * TILE_SIZE + TILE_SIZE / 2;
-
-        // ground
-        let ground: Phaser.GameObjects.Image | Phaser.GameObjects.Sprite;
-        if (ch === ',') {
-          ground = scene.add.image(cx, cy, 'tile-dirt');
-          if (v.theme === 'snow') ground.setTint(0xd9d2c6);
-        } else if (ch === '~') {
-          ground = scene.add.sprite(cx, cy, 'tile-water', 0);
-          (ground as Phaser.GameObjects.Sprite).anims.play('water-shimmer');
-          const blocker = solids.create(cx, cy) as Phaser.Physics.Arcade.Sprite;
-          blocker.setVisible(false);
-          blocker.setSize(TILE_SIZE, TILE_SIZE);
-          blocker.refreshBody();
-        } else if (ch === 'i') {
-          ground = scene.add.image(cx, cy, 'tile-ice');
-        } else if (v.theme === 'snow') {
-          ground = scene.add.image(cx, cy, 'tile-snow');
-        } else {
-          const hash = (row * 31 + col * 17) % 11;
-          ground = scene.add.image(cx, cy, `tile-grass-${hash === 0 ? 1 : hash === 4 ? 2 : 0}`);
-          if (tint.ground) ground.setTint(tint.ground);
-        }
-        ground.setDepth(-20);
-
-        if (ch === 'T') {
-          const key = v.theme === 'snow' ? 'prop-pine' : 'prop-tree';
-          const tree = solids.create(cx, cy - 4, key) as Phaser.Physics.Arcade.Sprite;
-          tree.setDepth(cy + 6);
-          if (tint.tree) tree.setTint(tint.tree);
-          const body = tree.body as Phaser.Physics.Arcade.StaticBody;
-          body.setSize(12, 10);
-          body.setOffset((tree.width - 12) / 2, tree.height - 10);
-        } else if (ch === 'f') {
-          scene.add.image(cx, cy, 'prop-flowers').setDepth(cy - 4);
-        }
-      }
-    }
+    buildOutdoors(scene, solids, v.id, v.layout, v.theme);
 
     // Houses with doors
     for (const house of v.houses) {
@@ -162,7 +118,7 @@ export class TownZone implements ZoneController {
       const img = scene.add.image(doorX, bottom, `house-${house.style}`).setOrigin(0.5, 1);
       img.setDepth(bottom - 2);
       // Solid walls (door included; the trigger sits just in front of it)
-      this.addBlocker(doorX, bottom - 13, 40, 26);
+      addBlocker(solids, doorX, bottom - HOUSE_DEPTH / 2, HOUSE_WIDTH, HOUSE_DEPTH);
       this.triggers.push({
         x: doorX - 7,
         y: bottom - 4,
@@ -216,7 +172,7 @@ export class TownZone implements ZoneController {
   }
 
   private buildInterior(house: HouseDef): void {
-    const { scene } = this.host;
+    const { scene, solids } = this.host;
     const def = house.interior;
     const doorCols = [6, 7];
 
@@ -229,11 +185,11 @@ export class TownZone implements ZoneController {
         const isDoor = row === INTERIOR_ROWS - 1 && doorCols.includes(col);
 
         if (isTopWall && !(col === 0 || col === INTERIOR_COLS - 1)) {
-          scene.add.image(cx, cy, 'tile-inner-wall').setDepth(-20);
-          this.addBlocker(cx, cy, TILE_SIZE, TILE_SIZE);
+          scene.add.image(cx, cy + TILE_SIZE / 2, 'tile-inner-wall').setOrigin(0.5, 1).setDepth(-20);
+          addBlocker(solids, cx, cy, TILE_SIZE, TILE_SIZE);
         } else if (isEdge && !isDoor) {
           scene.add.image(cx, cy, 'tile-dark').setDepth(-20);
-          this.addBlocker(cx, cy, TILE_SIZE, TILE_SIZE);
+          addBlocker(solids, cx, cy, TILE_SIZE, TILE_SIZE);
         } else {
           scene.add.image(cx, cy, def.floor).setDepth(-20);
         }
@@ -261,13 +217,6 @@ export class TownZone implements ZoneController {
     });
   }
 
-  private addBlocker(x: number, y: number, w: number, h: number): void {
-    const b = this.host.solids.create(x, y) as Phaser.Physics.Arcade.Sprite;
-    b.setVisible(false);
-    b.setSize(w, h);
-    b.refreshBody();
-  }
-
   private addProp(p: PropDef): void {
     const { scene, solids } = this.host;
     const x = p.col * TILE_SIZE + TILE_SIZE / 2;
@@ -278,8 +227,9 @@ export class TownZone implements ZoneController {
       const s = solids.create(x, bottom, p.tex, 0) as Phaser.Physics.Arcade.Sprite;
       s.setOrigin(0.5, 1);
       const body = s.body as Phaser.Physics.Arcade.StaticBody;
-      const bh = Math.min(10, s.height);
-      body.setSize(Math.max(8, s.width - 2), bh);
+      // Furniture you look down on is solid all over; the rest only at its foot
+      const bh = p.tex === 'prop-bed' ? s.height - 8 : 10;
+      body.setSize(Math.max(8, s.width - 6), bh);
       body.position.set(x - body.width / 2, bottom - bh);
       body.updateCenter();
       obj = s;

@@ -11,6 +11,7 @@ import {
   SNIFF_SPOTS,
   type SignDef,
 } from '../world/mapData';
+import { buildOutdoors, paintGround } from '../world/outdoors';
 import {
   ARENA_COLS,
   ARENA_ROWS,
@@ -403,67 +404,18 @@ export class GameScene extends Phaser.Scene {
   }
 
   private buildValleyMap(): void {
+    buildOutdoors(this, this.solids, 'valley', MAP_LAYOUT, 'jungle');
     for (let row = 0; row < MAP_ROWS; row++) {
-      const line = MAP_LAYOUT[row];
       for (let col = 0; col < MAP_COLS; col++) {
-        const ch = line[col];
+        const ch = MAP_LAYOUT[row][col];
+        if (ch !== 'R' && ch !== '#') continue;
         const cx = col * TILE_SIZE + TILE_SIZE / 2;
         const cy = row * TILE_SIZE + TILE_SIZE / 2;
-
-        if (ch === '~') {
-          const water = this.add.sprite(cx, cy, 'tile-water', 0);
-          water.anims.play('water-shimmer');
-          water.setDepth(-20);
-          const blocker = this.solids.create(cx, cy) as Phaser.Physics.Arcade.Sprite;
-          blocker.setVisible(false);
-          blocker.setSize(TILE_SIZE, TILE_SIZE);
-          blocker.refreshBody();
-          continue;
-        }
-
-        if (ch === '=') {
-          const waterBg = this.add.sprite(cx, cy, 'tile-water', 0);
-          waterBg.anims.play('water-shimmer');
-          waterBg.setDepth(-22);
-          this.add.image(cx, cy, 'tile-bridge').setDepth(-15);
-          continue;
-        }
-
-        if (ch === ',') {
-          this.add.image(cx, cy, 'tile-dirt').setDepth(-20);
-          continue;
-        }
-
-        if (ch === 'R' || ch === '#') {
-          this.add.image(cx, cy, 'tile-ruin-floor').setDepth(-20);
-          if (ch === '#') {
-            const wall = this.solids.create(
-              cx,
-              cy,
-              'tile-wall',
-            ) as Phaser.Physics.Arcade.Sprite;
-            wall.setDepth(cy);
-            wall.refreshBody();
-          }
-          continue;
-        }
-
-        const hash = (row * 31 + col * 17) % 11;
-        const variant = hash === 0 ? 1 : hash === 4 ? 2 : 0;
-        this.add.image(cx, cy, `tile-grass-${variant}`).setDepth(-20);
-
-        if (ch === 'T') {
-          const tree = this.solids.create(
-            cx,
-            cy - 4,
-            'prop-tree',
-          ) as Phaser.Physics.Arcade.Sprite;
-          tree.setDepth(cy + 6);
-          const body = tree.body as Phaser.Physics.Arcade.StaticBody;
-          body.setSize(12, 10);
-          body.setOffset(6, 16);
-        } else if (ch === 'f') {
-          this.add.image(cx, cy, 'prop-fern').setDepth(cy - 2);
+        this.add.image(cx, cy, 'tile-ruin-floor').setDepth(-19);
+        if (ch === '#') {
+          const wall = this.solids.create(cx, cy, 'tile-wall') as Phaser.Physics.Arcade.Sprite;
+          wall.setDepth(cy);
+          wall.refreshBody();
         }
       }
     }
@@ -479,7 +431,7 @@ export class GameScene extends Phaser.Scene {
       sign.setDepth(y);
       const body = sign.body as Phaser.Physics.Arcade.StaticBody;
       body.setSize(12, 8);
-      body.setOffset(2, 9);
+      body.setOffset(5, 14);
       this.signs.push({ x, y, def });
     }
 
@@ -487,7 +439,7 @@ export class GameScene extends Phaser.Scene {
     this.portalY = RUINS_PORTAL_POS.row * TILE_SIZE + TILE_SIZE / 2;
 
     // Visible ancient stone ruin stairway descending into the Spider Lair
-    const ruinsDoor = this.add.image(this.portalX, this.portalY - 4, 'prop-crypt-door');
+    const ruinsDoor = this.add.image(this.portalX, this.portalY + 10, 'prop-crypt-door').setOrigin(0.5, 1);
     ruinsDoor.setDepth(this.portalY - 6);
     ruinsDoor.setTint(0x7c8a96);
   }
@@ -2121,7 +2073,7 @@ export class GameScene extends Phaser.Scene {
       if (this.gameOver) return;
       this.northExitOpen = true;
       for (const wall of this.arenaNorthExitWalls) {
-        this.add.image(wall.x, wall.y, 'tile-grass-0').setDepth(-18);
+        this.add.image(wall.x, wall.y, paintGround(this, 'ground-patch', ['.'], 'moss')).setDepth(-18);
         for (let i = 0; i < 4; i++) {
           const sp = this.add.image(
             wall.x + Phaser.Math.Between(-6, 6),

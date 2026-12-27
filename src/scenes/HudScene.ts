@@ -68,9 +68,6 @@ export class HudScene extends Phaser.Scene {
   private dogStateText!: Phaser.GameObjects.Text;
   private dogActiveRing!: Phaser.GameObjects.Rectangle;
 
-  private invText!: Phaser.GameObjects.Text;
-  private spellFireText!: Phaser.GameObjects.Text;
-  private spellHealText!: Phaser.GameObjects.Text;
   private objectiveText!: Phaser.GameObjects.Text;
 
   private pauseBtnLabel!: Phaser.GameObjects.Text;
@@ -124,7 +121,7 @@ export class HudScene extends Phaser.Scene {
 
     this.buildPartyPanel();
     this.buildPauseButton();
-    this.buildAlchemyPanel();
+    this.buildObjectivePanel();
     this.buildWaveUi();
     this.buildBossBar();
     this.buildDialogBox();
@@ -132,7 +129,7 @@ export class HudScene extends Phaser.Scene {
     this.buildControlsOverlay();
     this.ring = new RingMenu(this, 450);
     this.savedToast = this.add
-      .text(632, 104, '', txt('#8ef5a8', FONT_UI, { stroke: '#0b1018', strokeThickness: 4 }))
+      .text(632, 36, '', txt('#8ef5a8', FONT_UI, { stroke: '#0b1018', strokeThickness: 4 }))
       .setOrigin(1, 0)
       .setDepth(550)
       .setAlpha(0);
@@ -256,21 +253,16 @@ export class HudScene extends Phaser.Scene {
     });
   }
 
-  private buildAlchemyPanel(): void {
+  private buildObjectivePanel(): void {
     const w = 212;
-    const h = 92;
+    const h = 24;
     const x = 640 - w - 6;
     const y = 6;
 
     const bg = this.add.rectangle(x, y, w, h, 0x0f1621, 0.88).setOrigin(0);
     bg.setStrokeStyle(1, 0x4b627d, 0.95);
 
-    this.add.text(x + 7, y + 2, 'MAGIC  [Q] Open ring', txt('#9ecbff'));
-    this.invText = this.add.text(x + 7, y + 18, 'Ash:1 Wax:1 Rt:1 Wt:1', txt('#eef3f8'));
-    this.spellFireText = this.add.text(x + 7, y + 34, 'Fireball (Ash+Wax)', txt('#ffb469'));
-    this.spellHealText = this.add.text(x + 7, y + 50, 'Heal (Root+Water)', txt('#8cf295'));
-    this.add.rectangle(x + 6, y + 69, w - 12, 1, 0x4b627d, 0.7).setOrigin(0);
-    this.objectiveText = this.add.text(x + 7, y + 73, '', txt('#e5d483'));
+    this.objectiveText = this.add.text(x + 7, y + 4, '', txt('#e5d483'));
   }
 
   private buildBossBar(): void {
@@ -608,11 +600,6 @@ export class HudScene extends Phaser.Scene {
     const heroActive = state.activeChar === 'hero';
     this.heroActiveRing.setStrokeStyle(1, heroActive ? 0xffe066 : 0x5c728a, heroActive ? 1 : 0.7);
     this.dogActiveRing.setStrokeStyle(1, heroActive ? 0x5c728a : 0xffe066, heroActive ? 0.7 : 1);
-
-    const inv = state.inventory;
-    this.invText.setText(`Ash:${inv.ash} Wax:${inv.wax} Rt:${inv.root} Wt:${inv.water}`);
-    this.spellFireText.setAlpha(inv.ash >= 1 && inv.wax >= 1 ? 1 : 0.45);
-    this.spellHealText.setAlpha(inv.root >= 1 && inv.water >= 1 ? 1 : 0.45);
 
     // Objective line, wave counter + boss bar
     this.objectiveText.setText(state.objectiveText ?? '');

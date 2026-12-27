@@ -1,5 +1,5 @@
 import Phaser from 'phaser';
-import { SPELLS, canAfford, costText, type SpellDef, type SpellId } from '../magic/spells';
+import { SPELLS, bagText, canAfford, costText, type SpellDef, type SpellId } from '../magic/spells';
 import type { Inventory } from '../types';
 import { retroAudio } from '../audio/retroAudio';
 import { FONT_UI, pixelText } from './fonts';
@@ -31,7 +31,7 @@ export class RingMenu {
   private readonly infoPanel: Phaser.GameObjects.Container;
   private readonly nameText: Phaser.GameObjects.Text;
   private readonly infoText: Phaser.GameObjects.Text;
-  private readonly costLabel: Phaser.GameObjects.Text;
+  private readonly bagLabel: Phaser.GameObjects.Text;
 
   private opened = false;
   private inventory: Inventory = { ash: 0, wax: 0, root: 0, water: 0 };
@@ -54,15 +54,15 @@ export class RingMenu {
 
     this.nameText = scene.add.text(0, -RADIUS - 34, '', pixelText('#ffffff', FONT_UI, OUTLINE)).setOrigin(0.5);
 
-    const panelBg = scene.add.rectangle(0, 0, 380, 62, 0x101828, 0.97);
+    const panelBg = scene.add.rectangle(0, 0, 460, 62, 0x101828, 0.97);
     panelBg.setStrokeStyle(2, 0xc9b47a, 0.95);
     this.infoText = scene.add.text(0, -19, '', pixelText('#e6eff8')).setOrigin(0.5);
-    this.costLabel = scene.add.text(0, 0, '', pixelText('#e6eff8')).setOrigin(0.5);
+    this.bagLabel = scene.add.text(0, 0, '', pixelText('#e6eff8')).setOrigin(0.5);
     const hint = scene.add
       .text(0, 20, '< > Turn   Space Cast   Q Close', pixelText('#9ecbff'))
       .setOrigin(0.5);
     this.infoPanel = scene.add
-      .container(UI_WIDTH / 2, 0, [panelBg, this.infoText, this.costLabel, hint])
+      .container(UI_WIDTH / 2, 0, [panelBg, this.infoText, this.bagLabel, hint])
       .setDepth(depth + 1)
       .setVisible(false);
 
@@ -135,8 +135,8 @@ export class RingMenu {
     const s = this.selected;
     const ok = canAfford(this.inventory, s);
     this.nameText.setText(s.name.toUpperCase()).setColor(s.color);
-    this.infoText.setText(s.description);
-    this.costLabel.setText(costText(this.inventory, s)).setColor(ok ? '#d8f5de' : '#ff8a8a');
+    this.infoText.setText(`${s.description}: ${costText(s)}`).setColor(ok ? '#d8f5de' : '#ff8a8a');
+    this.bagLabel.setText(`You have:  ${bagText(this.inventory)}`);
     this.icons.forEach((icon, i) => icon.setAlpha(canAfford(this.inventory, SPELLS[i]) ? 1 : 0.4));
   }
 

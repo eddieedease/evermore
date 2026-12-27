@@ -46,9 +46,16 @@ export function payCost(inv: Inventory, spell: SpellDef): void {
   for (const [k, n] of costEntries(spell)) inv[k] -= n;
 }
 
-/** e.g. "Ash: need 1, have 3  ·  Wax: need 1, have 0" */
-export function costText(inv: Inventory, spell: SpellDef): string {
+/** e.g. "1 Ash + 1 Wax" */
+export function costText(spell: SpellDef): string {
   return costEntries(spell)
-    .map(([k, n]) => `${INGREDIENT_META[k].label}: need ${n}, have ${inv[k]}`)
-    .join('  ·  ');
+    .map(([k, n]) => `${n} ${INGREDIENT_META[k].label}`)
+    .join(' + ');
+}
+
+/** Everything in the bag, e.g. "Ash 3   Wax 0   Root 1   Water 2" */
+export function bagText(inv: Inventory): string {
+  return (Object.keys(INGREDIENT_META) as IngredientType[])
+    .map((k) => `${INGREDIENT_META[k].label} ${inv[k]}`)
+    .join('   ');
 }

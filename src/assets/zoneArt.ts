@@ -96,6 +96,13 @@ export function generateZoneTextures(scene: Phaser.Scene): void {
 
 function generateCryptArt(scene: Phaser.Scene): void {
   // Worn flagstone crypt floor (16x16)
+  // Around a house interior, and the glow at a doorway
+  canvasTex(scene, 'tile-dark', 16, 16, (ctx) => px(ctx, 0, 0, 16, 16, '#1a1410'));
+  canvasTex(scene, 'fx-exit', 16, 6, (ctx) => {
+    px(ctx, 2, 0, 12, 6, 'rgba(255,217,122,0.35)');
+    px(ctx, 6, 2, 4, 2, 'rgba(255,240,190,0.8)');
+  });
+
   canvasTex(scene, 'tile-crypt-floor', 16, 16, (ctx) => {
     px(ctx, 0, 0, 16, 16, '#3c3a4a');
     px(ctx, 0, 0, 16, 1, '#2a2834');

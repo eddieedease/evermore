@@ -1,6 +1,7 @@
 import Phaser from 'phaser';
 import { retroAudio } from '../audio/retroAudio';
 import { FONT_TITLE, FONT_UI, pixelText } from '../ui/fonts';
+import { paintGround } from '../world/outdoors';
 import { HERO_STAND } from '../assets/peopleSheets';
 import { useUiCamera } from '../ui/display';
 import type { ZoneId } from '../types';
@@ -50,44 +51,30 @@ export class MenuScene extends Phaser.Scene {
   }
 
   private buildRetroBackdrop(): void {
-    // Integer 2x tiled Prehistoria vista across 640x400 (20x13 tiles of 32x32)
-    const tileDrawSize = 32;
-    for (let row = 0; row < 13; row++) {
-      for (let col = 0; col < 20; col++) {
-        const cx = col * tileDrawSize + 16;
-        const cy = row * tileDrawSize + 16;
-        const isPath = row === 8 || row === 9;
-        const isWater = row >= 11;
-        const isRuin = row <= 2 && (col <= 3 || col >= 16);
-
-        if (isWater) {
-          const w = this.add.sprite(cx, cy, 'tile-water', 0).setScale(2);
-          w.anims.play('water-shimmer');
-        } else if (isRuin) {
-          this.add.image(cx, cy, 'tile-wall').setScale(2);
-        } else if (isPath) {
-          this.add.image(cx, cy, 'tile-dirt').setScale(2);
-        } else {
-          const v = (row * 13 + col * 7) % 5 === 0 ? 1 : 0;
-          this.add.image(cx, cy, `tile-grass-${v}`).setScale(2);
-        }
-      }
+    // Prehistoria vista across 640x400 at 2x (20x13 tiles of 32x32)
+    const layout = Array.from({ length: 13 }, (_, row) => (row >= 11 ? '~' : row === 8 || row === 9 ? ',' : '.').repeat(20));
+    for (let i = 0; i < 80; i++) {
+      this.add
+        .sprite((i % 20) * 32 + 16, (9 + Math.floor(i / 20)) * 32 + 16, 'tile-water', 0)
+        .setScale(2)
+        .anims.play('water-shimmer');
     }
+    this.add.image(0, 0, paintGround(this, 'ground-title', layout, 'jungle')).setOrigin(0).setScale(2);
 
-    const treePositions = [
-      [54, 128],
-      [112, 146],
-      [530, 146],
-      [588, 128],
-      [78, 224],
-      [562, 224],
+    const plants: Array<[number, number, string]> = [
+      [40, 170, 'tree-jungle-0'],
+      [600, 170, 'tree-jungle-1'],
+      [128, 196, 'tree-jungle-1'],
+      [516, 196, 'tree-jungle-0'],
+      [20, 250, 'tree-jungle-1'],
+      [622, 250, 'tree-jungle-0'],
+      [90, 252, 'bush-jungle-0'],
+      [556, 252, 'bush-jungle-1'],
+      [170, 250, 'prop-fern'],
+      [474, 250, 'prop-fern'],
+      [420, 262, 'prop-sign'],
     ];
-    for (const [tx, ty] of treePositions) {
-      this.add.image(tx, ty, 'prop-tree').setScale(2);
-    }
-    this.add.image(158, 210, 'prop-fern').setScale(2);
-    this.add.image(484, 210, 'prop-fern').setScale(2);
-    this.add.image(442, 260, 'prop-sign').setScale(2);
+    for (const [x, bottom, key] of plants) this.add.image(x, bottom, key).setOrigin(0.5, 1).setScale(2);
 
     // Subtle dark vignette for title contrast
     this.add.rectangle(320, 200, 640, 400, 0x090e14, 0.5);

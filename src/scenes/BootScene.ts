@@ -6,7 +6,7 @@ import { createGoudvisAnimations, preloadGoudvis } from '../assets/goudvisSheet'
 import { createPeopleAnimations, preloadPeople } from '../assets/peopleSheets';
 import { loadPixelFont } from '../ui/fonts';
 import { createWaveEnemyAnimations, generateWaveEnemyTextures } from '../assets/waveEnemyArt';
-import { createVillageAnimations, generateVillageTextures } from '../assets/villageArt';
+import { createSceneryAnimations, preloadScenery } from '../assets/scenery';
 
 export class BootScene extends Phaser.Scene {
   constructor() {
@@ -16,6 +16,7 @@ export class BootScene extends Phaser.Scene {
   public preload(): void {
     preloadGoudvis(this);
     preloadPeople(this);
+    preloadScenery(this);
   }
 
   public create(): void {
@@ -23,30 +24,18 @@ export class BootScene extends Phaser.Scene {
     generateBossAndWeaponTextures(this);
     generateZoneTextures(this);
     generateWaveEnemyTextures(this);
-    generateVillageTextures(this);
     this.createAnimations();
     createGoudvisAnimations(this);
     createPeopleAnimations(this);
     createZoneAnimations(this);
     createWaveEnemyAnimations(this);
-    createVillageAnimations(this);
+    createSceneryAnimations(this);
 
     // Text is rasterised once at creation, so the pixel font must be ready first
     void loadPixelFont().then(() => this.scene.start('MenuScene'));
   }
 
   private createAnimations(): void {
-    // Water shimmer
-    this.anims.create({
-      key: 'water-shimmer',
-      frames: this.anims.generateFrameNumbers('tile-water', {
-        start: 0,
-        end: 1,
-      }),
-      frameRate: 2.2,
-      repeat: -1,
-    });
-
     // Enemies
     this.anims.create({
       key: 'slime-idle',

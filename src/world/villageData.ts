@@ -12,7 +12,7 @@ import { GridBuilder } from './gridBuilder';
  *  → Frosthollow → Frost Lake        → Sun Altar (ending)
  *
  * Layout legend: '.' ground · ',' path · 'T' tree/pine (solid) · '~' pond (solid)
- *                'i' frozen pond (walkable) · 'f' flowers
+ *                'i' frozen pond (walkable) · 'f' flowers · 'b' bush (solid)
  * Positions are in tiles; houses/props are anchored bottom-centre at (col, row).
  */
 
@@ -215,11 +215,24 @@ const CLOVERSTEAD: VillageDef = {
     .border('T')
     .rect(15, 0, 16, 21, ',')
     .rect(3, 12, 28, 13, ',')
+    .rect(8, 11, 8, 11, ',')
+    .rect(23, 11, 23, 11, ',')
+    .rect(8, 20, 14, 20, ',')
     .rect(24, 16, 28, 20, '~')
     .set(4, 3, 'T')
     .set(27, 3, 'T')
     .set(3, 18, 'T')
     .set(29, 8, 'T')
+    .set(4, 9, 'b')
+    .set(12, 9, 'b')
+    .set(19, 9, 'b')
+    .set(12, 4, 'b')
+    .set(23, 3, 'b')
+    .set(21, 21, 'b')
+    .set(12, 21, 'b')
+    .set(22, 6, 'f')
+    .set(18, 19, 'f')
+    .set(27, 14, 'f')
     .set(11, 15, 'f')
     .set(12, 15, 'f')
     .set(13, 16, 'f')
@@ -245,7 +258,7 @@ const CLOVERSTEAD: VillageDef = {
               lines: ['"The Sunstone was forged when Evermore was young. So long as it stays whole, the land remains warm."'],
             },
           },
-          { tex: 'prop-bed', col: 12, row: 5, solid: true },
+          { tex: 'prop-bed', col: 11.7, row: 5, solid: true },
           { tex: 'prop-rug', col: 6.5, row: 7 },
           { tex: 'prop-table', col: 6.5, row: 5, solid: true },
           { tex: 'prop-plant', col: 1, row: 8, solid: true },
@@ -306,7 +319,7 @@ const CLOVERSTEAD: VillageDef = {
     { tex: 'prop-well', col: 19.5, row: 16, solid: true },
     { tex: 'prop-lamp', col: 14, row: 11, solid: true },
     { tex: 'prop-lamp', col: 18, row: 11, solid: true },
-    { tex: 'prop-barrel', col: 25.5, row: 10, solid: true },
+    { tex: 'prop-barrel', col: 26.8, row: 10, solid: true },
     {
       tex: 'prop-sign', col: 18, row: 3, solid: true,
       readable: { title: 'Signpost', lines: ['North: Prehistoria Valley. Watch out for charging boars!'] },
@@ -329,7 +342,7 @@ const CLOVERSTEAD: VillageDef = {
   dogSpawn: { col: 14, row: 21 },
   sniffSpots: [
     { col: 5, row: 15, ingredient: 'root' },
-    { col: 21, row: 5, ingredient: 'ash' },
+    { col: 19, row: 6, ingredient: 'ash' },
   ],
   intro: 'CLOVERSTEAD — Your home village. The sun feels strangely cold today... Gran Brem was asking for you. Press [E] to talk.',
   objective: () =>
@@ -427,10 +440,22 @@ const MOSSVALE: VillageDef = {
     .rect(15, 8, 16, 23, ',')
     .rect(4, 12, 27, 13, ',')
     .rect(26, 7, 27, 11, ',')
+    .rect(7, 21, 24, 21, ',')
     .set(4, 4, 'T')
     .set(10, 3, 'T')
     .set(21, 3, 'T')
     .set(29, 16, 'T')
+    .set(12, 7, 'b')
+    .set(21, 7, 'b')
+    .set(23, 9, 'b')
+    .set(30, 8, 'b')
+    .set(6, 9, 'b')
+    .set(3, 16, 'b')
+    .set(12, 16, 'b')
+    .set(19, 18, 'b')
+    .set(24, 4, 'T')
+    .set(7, 7, 'f')
+    .set(22, 5, 'f')
     .set(3, 20, 'T')
     .set(20, 19, 'f')
     .set(11, 19, 'f')
@@ -462,7 +487,7 @@ const MOSSVALE: VillageDef = {
     },
     {
       col: 7,
-      row: 16,
+      row: 20,
       style: 'moss',
       interior: {
         id: 'inn',
@@ -481,7 +506,7 @@ const MOSSVALE: VillageDef = {
     },
     {
       col: 24,
-      row: 17,
+      row: 20,
       style: 'red',
       interior: {
         id: 'mayor_house',
@@ -496,7 +521,7 @@ const MOSSVALE: VillageDef = {
             },
           },
           { tex: 'prop-table', col: 7, row: 5, solid: true },
-          { tex: 'prop-bed', col: 12, row: 5, solid: true },
+          { tex: 'prop-bed', col: 11.7, row: 5, solid: true },
           { tex: 'prop-rug', col: 7, row: 8 },
           { tex: 'prop-plant', col: 1, row: 8, solid: true },
         ],
@@ -506,11 +531,11 @@ const MOSSVALE: VillageDef = {
   ],
   npcs: [ida, gerrit],
   props: [
-    { tex: 'prop-crypt-door', col: 27, row: 6, solid: true },
+    { tex: 'prop-crypt-door', col: 26.5, row: 6, solid: true },
     { tex: 'prop-lamp', col: 14, row: 11, solid: true },
     { tex: 'prop-lamp', col: 18, row: 11, solid: true },
     { tex: 'prop-well', col: 20.5, row: 16, solid: true },
-    { tex: 'prop-barrel', col: 10, row: 16, solid: true },
+    { tex: 'prop-barrel', col: 10.2, row: 20, solid: true },
     {
       tex: 'prop-sign', col: 24, row: 11, solid: true,
       readable: { title: 'Sign', lines: ['East: Twilight Crypt stairs. DO NOT ENTER WITHOUT LIGHT!'] },
@@ -532,7 +557,7 @@ const MOSSVALE: VillageDef = {
   dogSpawn: { col: 14, row: 21 },
   sniffSpots: [
     { col: 5, row: 8, ingredient: 'wax' },
-    { col: 27, row: 20, ingredient: 'water' },
+    { col: 29, row: 19, ingredient: 'water' },
   ],
   intro: 'MOSSVALE — Emerging from the Spider Lair, you reach a quiet village newly freed from Thraxx\'s webs.',
   objective: () =>
@@ -612,12 +637,22 @@ const FROSTHOLLOW: VillageDef = {
     .border('T')
     .rect(15, 0, 16, 23, ',')
     .rect(3, 12, 28, 13, ',')
+    .rect(8, 10, 8, 11, ',')
+    .rect(24, 10, 24, 11, ',')
+    .rect(8, 20, 14, 20, ',')
     .rect(20, 16, 26, 20, 'i')
     .set(4, 4, 'T')
-    .set(27, 4, 'T')
+    .set(28, 4, 'T')
     .set(4, 20, 'T')
     .set(28, 20, 'T')
     .set(12, 4, 'T')
+    .set(20, 5, 'T')
+    .set(13, 8, 'b')
+    .set(20, 8, 'b')
+    .set(4, 9, 'b')
+    .set(29, 9, 'b')
+    .set(18, 19, 'b')
+    .set(12, 21, 'b')
     .build(),
   houses: [
     {
@@ -709,7 +744,7 @@ const FROSTHOLLOW: VillageDef = {
   dogSpawn: { col: 14, row: 21 },
   sniffSpots: [
     { col: 5, row: 16, ingredient: 'ash' },
-    { col: 27, row: 7, ingredient: 'root' },
+    { col: 28, row: 7, ingredient: 'root' },
   ],
   intro: 'FROSTHOLLOW — Emerging from the crypt stairs into biting snow. The final village before Frost Lake.',
   objective: () => (!progress.has('vera_told') ? 'Visit Seer Vera (blue)' : 'Head north to Frost Lake'),
