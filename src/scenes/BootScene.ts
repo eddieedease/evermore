@@ -3,6 +3,7 @@ import { generateAllTextures } from '../assets/pixelArt';
 import { generateBossAndWeaponTextures } from '../assets/bossArt';
 import { createZoneAnimations, generateZoneTextures } from '../assets/zoneArt';
 import { createGoudvisAnimations, preloadGoudvis } from '../assets/goudvisSheet';
+import { createPeopleAnimations, preloadPeople } from '../assets/peopleSheets';
 import { loadPixelFont } from '../ui/fonts';
 import { createWaveEnemyAnimations, generateWaveEnemyTextures } from '../assets/waveEnemyArt';
 import { createVillageAnimations, generateVillageTextures } from '../assets/villageArt';
@@ -14,6 +15,7 @@ export class BootScene extends Phaser.Scene {
 
   public preload(): void {
     preloadGoudvis(this);
+    preloadPeople(this);
   }
 
   public create(): void {
@@ -24,6 +26,7 @@ export class BootScene extends Phaser.Scene {
     generateVillageTextures(this);
     this.createAnimations();
     createGoudvisAnimations(this);
+    createPeopleAnimations(this);
     createZoneAnimations(this);
     createWaveEnemyAnimations(this);
     createVillageAnimations(this);
@@ -43,25 +46,6 @@ export class BootScene extends Phaser.Scene {
       frameRate: 2.2,
       repeat: -1,
     });
-
-    // Hero 4-beat SNES walk cycles: [idle, stepL, idle, stepR]
-    const dirs = [
-      { key: 'down', base: 0 },
-      { key: 'up', base: 3 },
-      { key: 'left', base: 6 },
-      { key: 'right', base: 9 },
-    ];
-
-    for (const d of dirs) {
-      this.anims.create({
-        key: `hero-walk-${d.key}`,
-        frames: this.anims.generateFrameNumbers('hero', {
-          frames: [d.base, d.base + 1, d.base, d.base + 2],
-        }),
-        frameRate: 8.5,
-        repeat: -1,
-      });
-    }
 
     // Enemies
     this.anims.create({

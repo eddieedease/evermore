@@ -67,7 +67,7 @@ export class DogCompanion {
     body.setSize(10, 8);
     body.setOffset(11, 15);
 
-    this.alertIcon = scene.add.image(x, y - 20, 'fx-alert');
+    this.alertIcon = scene.add.image(x, y - 17, 'fx-alert');
     this.alertIcon.setVisible(false);
     this.alertIcon.setDepth(9999);
   }
@@ -500,6 +500,6 @@ export class DogCompanion {
 
   private syncOverlay(): void {
     this.sprite.setDepth(this.sprite.y);
-    this.alertIcon.setPosition(this.sprite.x, this.sprite.y - 20);
+    this.alertIcon.setPosition(this.sprite.x, this.sprite.y - 17);
   }
 }

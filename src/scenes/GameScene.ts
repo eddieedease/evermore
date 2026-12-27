@@ -45,6 +45,7 @@ import { isVillageId, type VillageId } from '../world/villageData';
 import { progress } from '../state/progress';
 import { STORY_START_ZONE } from '../state/progress';
 import { COMPLETED_FLAG, readSave, writeSave } from '../state/saveGame';
+import { HERO_STAND, HERO_WINDUP } from '../assets/peopleSheets';
 import { SPELLS, canAfford, payCost, type SpellId } from '../magic/spells';
 import type { RingOpenPayload } from '../ui/RingMenu';
 import { ENEMY_CATALOG } from '../combat/enemyCatalog';
@@ -135,6 +136,8 @@ export class GameScene extends Phaser.Scene {
   private heroInvulnTimer = 0;
   private stamina = 100;
   private attackLockTimer = 0;
+  /** While > 0 the club swing animation plays. */
+  private heroSwingMs = 0;
 
   // Secret of Evermore Weapon Leveling & Hold-to-Charge!
   private readonly weaponName = 'Bone Club';
@@ -255,6 +258,7 @@ export class GameScene extends Phaser.Scene {
     this.chargeLevel = 0;
     this.stamina = 100;
     this.attackLockTimer = 0;
+    this.heroSwingMs = 0;
     this.heroInvulnTimer = 0;
     this.activeChar = 'hero';
     this.heroFacing = 'up';
@@ -332,7 +336,7 @@ export class GameScene extends Phaser.Scene {
           this.spawnOverride.dogY ?? this.spawnOverride.y + 4,
         );
         this.heroFacing = 'down';
-        this.hero.setFrame(0);
+        this.hero.setFrame(HERO_STAND.down);
       }
     } else if (this.zone === 'valley') {
       this.buildValleyMap();
@@ -592,13 +596,13 @@ export class GameScene extends Phaser.Scene {
       hx,
       hy,
       'hero',
-      this.heroFacing === 'up' ? 3 : 0,
+      HERO_STAND[this.heroFacing],
     );
     this.hero.setCollideWorldBounds(true);
 
     const heroBody = this.hero.body as Phaser.Physics.Arcade.Body;
     heroBody.setSize(10, 8);
-    heroBody.setOffset(3, 10);
+    heroBody.setOffset(19, 24);
 
     // Glowing aura ring shown while holding Space to charge the Bone Club
     this.chargeAura = this.add.circle(hx, hy + 5, 11, 0xffd24c, 0.25);
@@ -902,6 +906,7 @@ export class GameScene extends Phaser.Scene {
       this.heroInvulnTimer = Math.max(0, this.heroInvulnTimer - dt);
       this.hero.setAlpha(this.heroInvulnTimer > 0 ? 0.65 : 1);
     }
+    this.heroSwingMs = Math.max(0, this.heroSwingMs - dt);
     if (this.attackLockTimer > 0) {
       this.attackLockTimer = Math.max(0, this.attackLockTimer - dt);
     }
@@ -989,7 +994,7 @@ export class GameScene extends Phaser.Scene {
       if (Phaser.Input.Keyboard.JustDown(this.keys.space) && this.unarmedHintCd <= 0) {
         this.unarmedHintCd = 1400;
         retroAudio.armorClink();
-        this.spawnFloatingText(this.hero.x, this.hero.y - 16, 'No weapon yet!', '#cbd5e1');
+        this.spawnFloatingText(this.hero.x, this.hero.y - 26, 'No weapon yet!', '#cbd5e1');
       }
       return;
     }
@@ -1021,7 +1026,7 @@ export class GameScene extends Phaser.Scene {
           const colors = ['', '#ffe26a', '#6ef3ff', '#ff7b47'];
           this.spawnFloatingText(
             this.hero.x,
-            this.hero.y - 18,
+            this.hero.y - 28,
             labels[newTier],
             colors[newTier],
           );
@@ -1038,7 +1043,7 @@ export class GameScene extends Phaser.Scene {
 
         // Hold Bone Club raised visibly
         this.weaponSprite.setVisible(true);
-        this.weaponSprite.setPosition(this.hero.x + 8, this.hero.y - 5);
+        this.weaponSprite.setPosition(this.hero.x + 9, this.hero.y - 15);
         this.weaponSprite.setAngle(-35 - this.chargeLevel * 10);
         this.weaponSprite.setDepth(this.hero.y + 4);
         this.weaponSprite.setTint(this.chargeLevel >= 2 ? col : 0xffffff);
@@ -1204,19 +1209,22 @@ export class GameScene extends Phaser.Scene {
     this.hero.setPosition(spot.x, spot.y);
     this.hero.setVelocity(0, 0);
     this.heroFollowSample = { x: spot.x, y: spot.y };
-    this.spawnFloatingText(this.hero.x, this.hero.y - 14, '...', '#d8e2eb');
+    this.spawnFloatingText(this.hero.x, this.hero.y - 24, '...', '#d8e2eb');
+  }
+
+  private swingClub(): void {
+    this.heroSwingMs = 280;
+    this.hero.anims.play(`hero-swing-${this.heroFacing}`);
   }
 
   private updateHeroAnim(vx: number, vy: number): void {
+    if (this.heroSwingMs > 0) return;
     if (Math.abs(vx) < 2 && Math.abs(vy) < 2) {
       this.hero.anims.stop();
-      const idleMap: Record<Direction, number> = {
-        down: 0,
-        up: 3,
-        left: 6,
-        right: 9,
-      };
-      this.hero.setFrame(idleMap[this.heroFacing]);
+      const charging = this.isCharging && this.chargeHoldMs >= 160;
+      this.hero.setFrame((charging ? HERO_WINDUP : HERO_STAND)[this.heroFacing]);
+      // That pose already holds the club
+      if (charging) this.weaponSprite.setVisible(false);
       return;
     }
 
@@ -1283,6 +1291,7 @@ export class GameScene extends Phaser.Scene {
       this.dog.pounce();
     } else {
       retroAudio.swing(fullPower);
+      this.swingClub();
     }
 
     const offset = this.getDirectionOffset(facing);
@@ -1301,6 +1310,7 @@ export class GameScene extends Phaser.Scene {
     this.stamina = 0;
     this.attackLockTimer = tier >= 3 ? 340 : 270;
     retroAudio.chargeRelease(tier);
+    this.swingClub();
 
     const baseDmg = 12 + (this.level - 1) * 3 + (this.weaponLevel - 1) * 3;
     const mult = tier === 1 ? 1.85 : tier === 2 ? 2.6 : 3.6;
@@ -1503,7 +1513,7 @@ export class GameScene extends Phaser.Scene {
       retroAudio.weaponLevelUp();
       this.spawnFloatingText(
         this.hero.x,
-        this.hero.y - 26,
+        this.hero.y - 36,
         `${this.weaponName.toUpperCase()} LV.${this.weaponLevel}!`,
         '#6cf3ff',
       );
@@ -1744,7 +1754,7 @@ export class GameScene extends Phaser.Scene {
       }
     }
 
-    this.spawnFloatingText(this.hero.x, this.hero.y - 16, `+${heroHeal} HP`, '#7cf584');
+    this.spawnFloatingText(this.hero.x, this.hero.y - 26, `+${heroHeal} HP`, '#7cf584');
     this.spawnFloatingText(this.dog.sprite.x, this.dog.sprite.y - 14, `+${dogHeal} HP`, '#7cf584');
     this.emitHudState();
   }
@@ -2175,7 +2185,7 @@ export class GameScene extends Phaser.Scene {
 
   private grantXp(amount: number): void {
     this.xp += amount;
-    this.spawnFloatingText(this.hero.x, this.hero.y - 22, `+${amount} XP`, '#8be4ff');
+    this.spawnFloatingText(this.hero.x, this.hero.y - 32, `+${amount} XP`, '#8be4ff');
 
     while (this.xp >= this.xpToNext) {
       this.xp -= this.xpToNext;
@@ -2189,7 +2199,7 @@ export class GameScene extends Phaser.Scene {
       retroAudio.levelUp();
       this.spawnFloatingText(
         this.hero.x,
-        this.hero.y - 30,
+        this.hero.y - 40,
         `LEVEL ${this.level}!`,
         '#ffe36e',
       );
@@ -2218,7 +2228,7 @@ export class GameScene extends Phaser.Scene {
     this.hero.setTint(0xff6b6b);
     this.time.delayedCall(140, () => this.hero.clearTint());
 
-    this.spawnFloatingText(this.hero.x, this.hero.y - 14, `-${amount}`, '#ff6b6b');
+    this.spawnFloatingText(this.hero.x, this.hero.y - 24, `-${amount}`, '#ff6b6b');
 
     if (this.heroHp <= 0) {
       this.gameOver = true;
@@ -2259,7 +2269,7 @@ export class GameScene extends Phaser.Scene {
       hitHero: (damage, fromX, fromY, slowMs) => {
         this.damageHero(damage, fromX, fromY);
         if (slowMs > 0) {
-          if (this.heroSlowTimer <= 0) this.spawnFloatingText(this.hero.x, this.hero.y - 20, 'SLOWED!', '#a8ff7a');
+          if (this.heroSlowTimer <= 0) this.spawnFloatingText(this.hero.x, this.hero.y - 30, 'SLOWED!', '#a8ff7a');
           this.heroSlowTimer = slowMs;
           this.hero.setTint(0xa8ff7a);
         }

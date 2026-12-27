@@ -61,7 +61,7 @@ In the magic ring: arrows or A/D turn it, Space, Enter or E casts the spell at t
 | `src/ui/RingMenu.ts` | The ring menu |
 | `src/state/` | Story flags and save slots |
 | `src/assets/` | Sprites and tiles, drawn in code |
-| `src/assets/sprites/` | PNG sprite sheets, starting with Goudvis (made by `tools/draw_goudvis.py`) |
+| `src/assets/sprites/` | PNG sprite sheets: Goudvis, the hero and villagers (made by the scripts in `tools/`) |
 | `src/audio/` | Sound effects and music, generated with Web Audio |
 
 To jump straight to a later area, run `npm run dev` and enter this in the browser console on the title screen. Nothing is saved in that mode.

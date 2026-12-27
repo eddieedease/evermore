@@ -1,6 +1,7 @@
 import Phaser from 'phaser';
 import { retroAudio } from '../audio/retroAudio';
 import { FONT_TITLE, FONT_UI, pixelText } from '../ui/fonts';
+import { HERO_STAND } from '../assets/peopleSheets';
 import { useUiCamera } from '../ui/display';
 import type { ZoneId } from '../types';
 import type { CarryState, GameSceneInitData } from './GameScene';
@@ -92,8 +93,8 @@ export class MenuScene extends Phaser.Scene {
     this.add.rectangle(320, 200, 640, 400, 0x090e14, 0.5);
 
     // Hero & Goudvis standing idle on the trail
-    this.add.sprite(116, 286, 'hero', 9).setScale(3);
-    this.add.sprite(52, 294, 'dog').setScale(3).anims.play('dog-sit');
+    this.add.sprite(120, 288, 'hero', HERO_STAND.right).setScale(3);
+    this.add.sprite(62, 294, 'dog').setScale(3).anims.play('dog-sit');
     const slimePreview = this.add.sprite(542, 294, 'enemy-slime', 0).setScale(3);
     slimePreview.anims.play('slime-idle');
 

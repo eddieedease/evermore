@@ -1,6 +1,6 @@
 import Phaser from 'phaser';
 
-/** Procedural pixel art for the villages: houses, props, interiors and NPCs. */
+/** Procedural pixel art for the villages: houses, props and interiors. */
 
 type Ctx = CanvasRenderingContext2D;
 
@@ -110,85 +110,11 @@ function drawHouse(ctx: Ctx, s: HouseStyle): void {
   px(ctx, 26, 48 - 6, 1, 1, '#e8c45a');
 }
 
-// ---------------------------------------------------------------- NPCs
-
-export interface NpcLook {
-  skin: string;
-  hair: string;
-  top: string;
-  bottom: string;
-  extra?: 'beard' | 'apron' | 'hat' | 'hood' | 'shawl' | 'furhat' | 'kid';
-  extraColor?: string;
-}
-
-export const NPC_LOOKS: Record<string, NpcLook> = {
-  brem: { skin: '#f0c9a0', hair: '#d8d8e0', top: '#7a4a9a', bottom: '#4a3060', extra: 'shawl', extraColor: '#c4a0d8' },
-  joris: { skin: '#d9a57a', hair: '#3a2a1e', top: '#6a5a4a', bottom: '#3a3028', extra: 'beard', extraColor: '#3a2a1e' },
-  lies: { skin: '#f2cfa8', hair: '#c8502a', top: '#4f8a3f', bottom: '#34602a', extra: 'apron', extraColor: '#e8e0c8' },
-  pim: { skin: '#f2cfa8', hair: '#e8c45a', top: '#3f6ea8', bottom: '#2a3a5a', extra: 'kid' },
-  bas: { skin: '#d9a57a', hair: '#5a4030', top: '#2f6a6a', bottom: '#3a3a3a', extra: 'hat', extraColor: '#c8a64a' },
-  ida: { skin: '#e8b890', hair: '#2a1e18', top: '#a83a3a', bottom: '#4a2a2a', extra: 'hat', extraColor: '#2a1e18' },
-  ward: { skin: '#e0c0a0', hair: '#888890', top: '#2a2a34', bottom: '#1e1e26', extra: 'hood', extraColor: '#3a3a48' },
-  mina: { skin: '#f0c9a0', hair: '#8a4a2a', top: '#c87a3a', bottom: '#6a3a1a', extra: 'apron', extraColor: '#f0e8d0' },
-  web: { skin: '#e0c0a0', hair: '#6a5040', top: '#8a8a7a', bottom: '#5a5a4a', extra: 'shawl', extraColor: '#e8e8f0' },
-  olaf: { skin: '#e8b890', hair: '#c8a070', top: '#4a6a8a', bottom: '#2a3a4a', extra: 'furhat', extraColor: '#8a6a4a' },
-  vera: { skin: '#f0d0b8', hair: '#2a2030', top: '#5a3a7a', bottom: '#3a2450', extra: 'hood', extraColor: '#7a4aa8' },
-  sled: { skin: '#f2cfa8', hair: '#a05a2a', top: '#c83a5a', bottom: '#3a2a4a', extra: 'kid' },
-};
-
-/** 16x16, 2 frames (idle breathing / blink). */
-function drawNpc(ctx: Ctx, ox: number, f: number, l: NpcLook): void {
-  const kid = l.extra === 'kid';
-  const dy = (kid ? 2 : 0) + (f === 1 ? 1 : 0);
-  px(ctx, ox + 4, 15, 8, 1, 'rgba(0,0,0,0.25)');
-  // legs / bottom
-  px(ctx, ox + 5, 11 + (kid ? 1 : 0), 6, 4 - (kid ? 1 : 0), l.bottom);
-  // body
-  px(ctx, ox + 4, 7 + dy, 8, 5 - (f === 1 ? 1 : 0), l.top);
-  px(ctx, ox + 3, 8 + dy, 1, 3, l.top);
-  px(ctx, ox + 12, 8 + dy, 1, 3, l.top);
-  px(ctx, ox + 3, 11 + dy - (f === 1 ? 1 : 0), 1, 1, l.skin);
-  px(ctx, ox + 12, 11 + dy - (f === 1 ? 1 : 0), 1, 1, l.skin);
-  if (l.extra === 'apron') px(ctx, ox + 5, 8 + dy, 6, 4, l.extraColor!);
-  if (l.extra === 'shawl') px(ctx, ox + 4, 7 + dy, 8, 2, l.extraColor!);
-  // head
-  px(ctx, ox + 5, 2 + dy, 6, 5, l.skin);
-  px(ctx, ox + 5, 1 + dy, 6, 2, l.hair);
-  px(ctx, ox + 4, 2 + dy, 1, 3, l.hair);
-  px(ctx, ox + 11, 2 + dy, 1, 3, l.hair);
-  // eyes (blink on frame 1)
-  if (f === 0) {
-    px(ctx, ox + 6, 4 + dy, 1, 1, '#1e1a24');
-    px(ctx, ox + 9, 4 + dy, 1, 1, '#1e1a24');
-  } else {
-    px(ctx, ox + 6, 5 + dy, 1, 1, '#1e1a24');
-    px(ctx, ox + 9, 5 + dy, 1, 1, '#1e1a24');
-  }
-  if (l.extra === 'beard') px(ctx, ox + 5, 5 + dy, 6, 3, l.extraColor!);
-  if (l.extra === 'hat') {
-    px(ctx, ox + 3, 1 + dy, 10, 1, l.extraColor!);
-    px(ctx, ox + 5, 0 + dy, 6, 1, l.extraColor!);
-  }
-  if (l.extra === 'furhat') {
-    px(ctx, ox + 4, 0 + dy, 8, 2, l.extraColor!);
-    px(ctx, ox + 4, 0 + dy, 8, 1, '#c8b090');
-  }
-  if (l.extra === 'hood') {
-    px(ctx, ox + 4, 1 + dy, 8, 1, l.extraColor!);
-    px(ctx, ox + 4, 1 + dy, 1, 5, l.extraColor!);
-    px(ctx, ox + 11, 1 + dy, 1, 5, l.extraColor!);
-    px(ctx, ox + 4, 7 + dy, 8, 1, l.extraColor!);
-  }
-}
-
 // ---------------------------------------------------------------- entry
 
 export function generateVillageTextures(scene: Phaser.Scene): void {
   for (const [name, style] of Object.entries(HOUSE_STYLES)) {
     tex(scene, `house-${name}`, 48, 48, (ctx) => drawHouse(ctx, style));
-  }
-  for (const [name, look] of Object.entries(NPC_LOOKS)) {
-    sheet(scene, `npc-${name}`, 16, 16, 2, (ctx, ox, f) => drawNpc(ctx, ox, f, look));
   }
 
   // Crypt entrance: stone archway with stairs going down (32x28)
@@ -366,14 +292,6 @@ export function generateVillageTextures(scene: Phaser.Scene): void {
 }
 
 export function createVillageAnimations(scene: Phaser.Scene): void {
-  for (const name of Object.keys(NPC_LOOKS)) {
-    scene.anims.create({
-      key: `npc-${name}-idle`,
-      frames: scene.anims.generateFrameNumbers(`npc-${name}`, { frames: [0, 0, 0, 1] }),
-      frameRate: 2.5,
-      repeat: -1,
-    });
-  }
   scene.anims.create({
     key: 'hearth-burn',
     frames: scene.anims.generateFrameNumbers('prop-hearth', { start: 0, end: 1 }),

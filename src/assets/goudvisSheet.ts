@@ -16,7 +16,7 @@ export function preloadGoudvis(scene: Phaser.Scene): void {
 export function createGoudvisAnimations(scene: Phaser.Scene): void {
   const texture = scene.textures.get(KEY);
   texture.setFilter(Phaser.Textures.FilterMode.NEAREST);
-  texture.add(GOUDVIS_PORTRAIT, 0, 8, 5 * 32, 17, 16);
+  texture.add(GOUDVIS_PORTRAIT, 0, 10, 5 * 32 + 4, 13, 13);
 
   const anim = (key: string, frames: number[], frameRate: number, repeat = -1) =>
     scene.anims.create({ key, frames: scene.anims.generateFrameNumbers(KEY, { frames }), frameRate, repeat });

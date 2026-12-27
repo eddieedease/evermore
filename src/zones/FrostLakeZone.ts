@@ -273,7 +273,7 @@ export class FrostLakeZone implements ZoneController {
     }
     if (!this.iceHintShown && speed > 40) {
       this.iceHintShown = true;
-      this.host.floatText(hero.x, hero.y - 18, 'SLIPPERY!', '#bfe9ff');
+      this.host.floatText(hero.x, hero.y - 28, 'SLIPPERY!', '#bfe9ff');
     }
     return { vx: nx, vy: ny };
   }
@@ -357,7 +357,7 @@ export class FrostLakeZone implements ZoneController {
         t.timer = CRACK_MS;
         t.image.setFrame(1);
         retroAudio.armorClink();
-        this.host.floatText(hero.x, hero.y - 16, 'CRACK!', '#e6f7ff');
+        this.host.floatText(hero.x, hero.y - 26, 'CRACK!', '#e6f7ff');
       }
       return;
     }
@@ -368,7 +368,7 @@ export class FrostLakeZone implements ZoneController {
       hero.setVelocity(0, 0);
       hero.setPosition(this.lastSafe.x, this.lastSafe.y);
       this.host.damageHero(10, hero.x, hero.y);
-      this.host.floatText(hero.x, hero.y - 22, 'SPLASH!', '#8fd0ef');
+      this.host.floatText(hero.x, hero.y - 32, 'SPLASH!', '#8fd0ef');
     }
   }
 
@@ -501,7 +501,7 @@ export class FrostLakeZone implements ZoneController {
       if (!remove && Phaser.Math.Distance.Between(hero.x, hero.y, ic.sprite.x, ic.sprite.y) < 9) {
         this.host.damageHero(9, ic.sprite.x, ic.sprite.y);
         if (this.chillTimer <= 0) {
-          this.host.floatText(hero.x, hero.y - 20, 'CHILLED!', '#9fdcff');
+          this.host.floatText(hero.x, hero.y - 30, 'CHILLED!', '#9fdcff');
         }
         this.chillTimer = CHILL_MS;
         remove = true;

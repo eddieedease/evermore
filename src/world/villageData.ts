@@ -149,7 +149,7 @@ const joris: NpcDef = {
         ],
         onEnd: () => {
           progress.set('got_club');
-          host.floatText(host.hero.x, host.hero.y - 18, '+ BONE CLUB!', '#ffe078');
+          host.floatText(host.hero.x, host.hero.y - 28, '+ BONE CLUB!', '#ffe078');
         },
       };
     }
@@ -175,7 +175,7 @@ const lies: NpcDef = {
         onEnd: () => {
           progress.set('lies_gift');
           host.addIngredients({ ash: 1, wax: 1, root: 1, water: 1 });
-          host.floatText(host.hero.x, host.hero.y - 18, '+1 OF EACH HERB', '#8cf295');
+          host.floatText(host.hero.x, host.hero.y - 28, '+1 OF EACH HERB', '#8cf295');
         },
       };
     }

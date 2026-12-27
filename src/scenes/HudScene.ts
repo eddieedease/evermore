@@ -4,6 +4,7 @@ import type { SpellId } from '../magic/spells';
 import { retroAudio } from '../audio/retroAudio';
 import { FONT_HEADING, FONT_UI, pixelText } from '../ui/fonts';
 import { GOUDVIS_PORTRAIT } from '../assets/goudvisSheet';
+import { HERO_PORTRAIT } from '../assets/peopleSheets';
 import { useUiCamera } from '../ui/display';
 import { RingMenu, type RingOpenPayload } from '../ui/RingMenu';
 
@@ -173,7 +174,7 @@ export class HudScene extends Phaser.Scene {
     // Hero row
     this.heroActiveRing = this.add.rectangle(x + 5, y + 5, 26, 28, 0x263d54, 0.72).setOrigin(0);
     this.heroActiveRing.setStrokeStyle(1, 0xffe066, 1);
-    this.add.image(x + 18, y + 19, 'hero', 0).setScale(1.2);
+    this.add.image(x + 18, y + 19, 'hero', HERO_PORTRAIT).setScale(1.5);
 
     this.levelText = this.add.text(barX, y + 2, 'HERO  Lv.1', txt('#f2f6fc'));
 
@@ -194,7 +195,7 @@ export class HudScene extends Phaser.Scene {
     // Goudvis row
     this.dogActiveRing = this.add.rectangle(x + 5, y + 58, 26, 27, 0x263d54, 0.45).setOrigin(0);
     this.dogActiveRing.setStrokeStyle(1, 0x5c728a, 0.8);
-    this.add.image(x + 18, y + 71, 'dog', GOUDVIS_PORTRAIT).setScale(1.5);
+    this.add.image(x + 18, y + 71, 'dog', GOUDVIS_PORTRAIT).setScale(2);
 
     this.dogStateText = this.add.text(barX, y + 57, 'GOUDVIS · Following', txt('#edf2fa'));
     this.add.rectangle(barX, y + 76, PARTY_BAR_W, 5, 0x25303d).setOrigin(0);

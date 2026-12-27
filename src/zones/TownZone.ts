@@ -14,6 +14,7 @@ import {
 import { progress } from '../state/progress';
 import { retroAudio } from '../audio/retroAudio';
 import { pixelText } from '../ui/fonts';
+import { npcFrame } from '../assets/peopleSheets';
 import type { ZoneController, ZoneHost } from './types';
 
 interface NpcObj {
@@ -296,7 +297,7 @@ export class TownZone implements ZoneController {
   private addNpc(def: NpcDef): void {
     const x = def.col * TILE_SIZE + TILE_SIZE / 2;
     const y = def.row * TILE_SIZE + TILE_SIZE / 2;
-    const sprite = this.host.solids.create(x, y, `npc-${def.look}`, 0) as Phaser.Physics.Arcade.Sprite;
+    const sprite = this.host.solids.create(x, y, 'villagers', npcFrame(def.look)) as Phaser.Physics.Arcade.Sprite;
     sprite.anims.play(`npc-${def.look}-idle`);
     sprite.anims.setProgress(Math.random());
     sprite.setDepth(y);
@@ -305,8 +306,8 @@ export class TownZone implements ZoneController {
     body.position.set(x - 5, y + 1);
     body.updateCenter();
 
-    const marker = this.host.scene.add.image(x, y - 14, 'fx-alert').setScale(0.7).setDepth(9990);
-    this.host.scene.tweens.add({ targets: marker, y: y - 17, duration: 500, yoyo: true, repeat: -1, ease: 'Sine.easeInOut' });
+    const marker = this.host.scene.add.image(x, y - 28, 'fx-alert').setScale(0.7).setDepth(9990);
+    this.host.scene.tweens.add({ targets: marker, y: y - 31, duration: 500, yoyo: true, repeat: -1, ease: 'Sine.easeInOut' });
     this.npcs.push({ def, sprite, marker });
   }
 
@@ -365,7 +366,7 @@ export class TownZone implements ZoneController {
       const d = Phaser.Math.Distance.Between(actor.x, actor.y, n.sprite.x, n.sprite.y);
       if (d < bestD) {
         bestD = d;
-        best = { x: n.sprite.x, y: n.sprite.y };
+        best = { x: n.sprite.x, y: n.sprite.y - 10 };
       }
     }
     for (const r of this.readables) {
