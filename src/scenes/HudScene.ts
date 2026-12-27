@@ -3,6 +3,7 @@ import type { DogState, HudState } from '../types';
 import type { SpellId } from '../magic/spells';
 import { retroAudio } from '../audio/retroAudio';
 import { FONT_HEADING, FONT_UI, pixelText } from '../ui/fonts';
+import { GOUDVIS_PORTRAIT } from '../assets/goudvisSheet';
 import { useUiCamera } from '../ui/display';
 import { RingMenu, type RingOpenPayload } from '../ui/RingMenu';
 
@@ -193,7 +194,7 @@ export class HudScene extends Phaser.Scene {
     // Goudvis row
     this.dogActiveRing = this.add.rectangle(x + 5, y + 58, 26, 27, 0x263d54, 0.45).setOrigin(0);
     this.dogActiveRing.setStrokeStyle(1, 0x5c728a, 0.8);
-    this.add.image(x + 18, y + 71, 'dog', 0).setScale(1.25);
+    this.add.image(x + 18, y + 71, 'dog', GOUDVIS_PORTRAIT).setScale(1.5);
 
     this.dogStateText = this.add.text(barX, y + 57, 'GOUDVIS · Following', txt('#edf2fa'));
     this.add.rectangle(barX, y + 76, PARTY_BAR_W, 5, 0x25303d).setOrigin(0);

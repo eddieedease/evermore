@@ -93,7 +93,7 @@ export class MenuScene extends Phaser.Scene {
 
     // Hero & Goudvis standing idle on the trail
     this.add.sprite(116, 286, 'hero', 9).setScale(3);
-    this.add.sprite(66, 294, 'dog', 9).setScale(3);
+    this.add.sprite(52, 294, 'dog').setScale(3).anims.play('dog-sit');
     const slimePreview = this.add.sprite(542, 294, 'enemy-slime', 0).setScale(3);
     slimePreview.anims.play('slime-idle');
 

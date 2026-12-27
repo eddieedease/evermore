@@ -1,6 +1,7 @@
 import Phaser from 'phaser';
 import type { Direction, DogState, IngredientType } from '../types';
 import { retroAudio } from '../audio/retroAudio';
+import { GOUDVIS_STAND } from '../assets/goudvisSheet';
 import { Breadcrumbs } from './Breadcrumbs';
 
 export interface SniffSpot {
@@ -13,6 +14,9 @@ export interface SniffSpot {
   mound: Phaser.GameObjects.Image;
 }
 
+/** Standing still this long makes Goudvis sit down. */
+const SIT_AFTER_MS = 1800;
+
 export interface CombatTarget {
   sprite: Phaser.Physics.Arcade.Sprite;
   hp: number;
@@ -20,7 +24,7 @@ export interface CombatTarget {
 }
 
 /**
- * Loyal dog companion inspired by Secret of Evermore:
+ * Goudvis the cat, the hero's companion (code still says "dog", after Secret of Evermore):
  * - Smoothly follows the hero along a trail while keeping comfortable spacing
  * - Runs to hidden alchemy spots to sniff & dig them up when commanded
  * - Assists in combat by lunging at nearby enemies
@@ -50,16 +54,20 @@ export class DogCompanion {
   private stuckStrikes = 0;
   private attackSuppressMs = 0;
 
+  // Animation
+  private pounceMs = 0;
+  private restMs = 0;
+
   constructor(scene: Phaser.Scene, x: number, y: number) {
     this.scene = scene;
-    this.sprite = scene.physics.add.sprite(x, y, 'dog', 0);
+    this.sprite = scene.physics.add.sprite(x, y, 'dog', GOUDVIS_STAND.down);
     this.sprite.setCollideWorldBounds(true);
 
     const body = this.sprite.body as Phaser.Physics.Arcade.Body;
     body.setSize(10, 8);
-    body.setOffset(3, 7);
+    body.setOffset(11, 15);
 
-    this.alertIcon = scene.add.image(x, y - 14, 'fx-alert');
+    this.alertIcon = scene.add.image(x, y - 20, 'fx-alert');
     this.alertIcon.setVisible(false);
     this.alertIcon.setDepth(9999);
   }
@@ -167,7 +175,8 @@ export class DogCompanion {
     // If dog is knocked out, stay curled up gently until healed or regenerated slowly
     if (this.hp <= 0) {
       this.move(0, 0);
-      this.sprite.setAlpha(0.55);
+      this.sprite.setAlpha(0.85);
+      this.sprite.anims.play('dog-sleep', true);
       this.syncOverlay();
       return;
     }
@@ -180,7 +189,7 @@ export class DogCompanion {
     // 1. Digging state
     if (this.state === 'dig' && this.targetSpot) {
       this.move(0, 0);
-      this.sprite.anims.play('dog-sniff', true);
+      this.sprite.anims.play(this.facing === 'left' ? 'dog-dig-left' : 'dog-dig-right', true);
       this.digTimer += dt;
       this.sniffSparkleTimer += dt;
       if (this.sniffSparkleTimer >= 180) {
@@ -279,6 +288,7 @@ export class DogCompanion {
         if (this.biteCooldown <= 0) {
           this.biteCooldown = 950;
           retroAudio.bark();
+          this.pounce(closestEnemy.sprite.x);
           onBiteEnemy(closestEnemy, 9);
         }
       } else {
@@ -315,6 +325,7 @@ export class DogCompanion {
         if (this.biteCooldown <= 0) {
           this.biteCooldown = 950;
           retroAudio.bark();
+          this.pounce();
           onBiteBoss(12);
         }
       } else {
@@ -360,7 +371,27 @@ export class DogCompanion {
     this.syncOverlay();
   }
 
+  /** Leap at something; without a target x, in the direction Goudvis is facing. */
+  public pounce(targetX?: number): void {
+    if (targetX !== undefined) this.facing = targetX < this.sprite.x ? 'left' : 'right';
+    this.restMs = 0;
+    // There is only side-view art for the leap
+    if (this.facing !== 'left' && this.facing !== 'right') return;
+    this.pounceMs = 280;
+    this.sprite.anims.play(`dog-pounce-${this.facing}`);
+  }
+
+  /** Wait in place while the hero is talking. */
+  public wait(dt: number): void {
+    this.tickTimers(dt);
+    this.move(0, 0);
+    if (this.hp > 0) this.stopWalking();
+    this.syncOverlay();
+  }
+
   private tickTimers(dt: number): void {
+    this.pounceMs = Math.max(0, this.pounceMs - dt);
+    this.restMs += dt;
     if (this.biteCooldown > 0) this.biteCooldown = Math.max(0, this.biteCooldown - dt);
     if (this.invulnTimer > 0) this.invulnTimer = Math.max(0, this.invulnTimer - dt);
     if (this.attackSuppressMs > 0) this.attackSuppressMs = Math.max(0, this.attackSuppressMs - dt);
@@ -433,18 +464,19 @@ export class DogCompanion {
     } else {
       this.facing = vy < 0 ? 'up' : 'down';
     }
+    this.restMs = 0;
+    if (this.pounceMs > 0) return;
     this.sprite.anims.play(`dog-walk-${this.facing}`, true);
   }
 
   private stopWalking(): void {
+    if (this.pounceMs > 0) return;
+    if (this.restMs > SIT_AFTER_MS) {
+      this.sprite.anims.play('dog-sit', true);
+      return;
+    }
     this.sprite.anims.stop();
-    const idleFrameMap: Record<Direction, number> = {
-      down: 0,
-      up: 3,
-      left: 6,
-      right: 9,
-    };
-    this.sprite.setFrame(idleFrameMap[this.facing]);
+    this.sprite.setFrame(GOUDVIS_STAND[this.facing]);
   }
 
   private spawnSniffMote(x: number, y: number, tint: number): void {
@@ -468,6 +500,6 @@ export class DogCompanion {
 
   private syncOverlay(): void {
     this.sprite.setDepth(this.sprite.y);
-    this.alertIcon.setPosition(this.sprite.x, this.sprite.y - 14);
+    this.alertIcon.setPosition(this.sprite.x, this.sprite.y - 20);
   }
 }

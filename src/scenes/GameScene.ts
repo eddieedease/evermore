@@ -914,7 +914,7 @@ export class GameScene extends Phaser.Scene {
       this.cancelCharge();
       this.hero.setVelocity(0, 0);
       this.updateHeroAnim(0, 0);
-      this.dog.sprite.setVelocity(0, 0);
+      this.dog.wait(dt);
       if (Phaser.Input.Keyboard.JustDown(this.keys.e) || Phaser.Input.Keyboard.JustDown(this.keys.space)) {
         this.zoneCtl.advanceDialogue?.();
       }
@@ -1280,6 +1280,7 @@ export class GameScene extends Phaser.Scene {
 
     if (this.activeChar === 'dog') {
       retroAudio.bark();
+      this.dog.pounce();
     } else {
       retroAudio.swing(fullPower);
     }

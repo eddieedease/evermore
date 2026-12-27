@@ -2,6 +2,7 @@ import Phaser from 'phaser';
 import { generateAllTextures } from '../assets/pixelArt';
 import { generateBossAndWeaponTextures } from '../assets/bossArt';
 import { createZoneAnimations, generateZoneTextures } from '../assets/zoneArt';
+import { createGoudvisAnimations, preloadGoudvis } from '../assets/goudvisSheet';
 import { loadPixelFont } from '../ui/fonts';
 import { createWaveEnemyAnimations, generateWaveEnemyTextures } from '../assets/waveEnemyArt';
 import { createVillageAnimations, generateVillageTextures } from '../assets/villageArt';
@@ -11,6 +12,10 @@ export class BootScene extends Phaser.Scene {
     super({ key: 'BootScene' });
   }
 
+  public preload(): void {
+    preloadGoudvis(this);
+  }
+
   public create(): void {
     generateAllTextures(this);
     generateBossAndWeaponTextures(this);
@@ -18,6 +23,7 @@ export class BootScene extends Phaser.Scene {
     generateWaveEnemyTextures(this);
     generateVillageTextures(this);
     this.createAnimations();
+    createGoudvisAnimations(this);
     createZoneAnimations(this);
     createWaveEnemyAnimations(this);
     createVillageAnimations(this);
@@ -38,7 +44,7 @@ export class BootScene extends Phaser.Scene {
       repeat: -1,
     });
 
-    // Hero & Goudvis 4-beat SNES walk cycles: [idle, stepL, idle, stepR]
+    // Hero 4-beat SNES walk cycles: [idle, stepL, idle, stepR]
     const dirs = [
       { key: 'down', base: 0 },
       { key: 'up', base: 3 },
@@ -55,24 +61,7 @@ export class BootScene extends Phaser.Scene {
         frameRate: 8.5,
         repeat: -1,
       });
-
-      this.anims.create({
-        key: `dog-walk-${d.key}`,
-        frames: this.anims.generateFrameNumbers('dog', {
-          frames: [d.base, d.base + 1, d.base, d.base + 2],
-        }),
-        frameRate: 9.5,
-        repeat: -1,
-      });
     }
-
-    // Goudvis sniff/paw animation
-    this.anims.create({
-      key: 'dog-sniff',
-      frames: this.anims.generateFrameNumbers('dog', { start: 12, end: 13 }),
-      frameRate: 10,
-      repeat: -1,
-    });
 
     // Enemies
     this.anims.create({
