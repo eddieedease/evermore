@@ -39,11 +39,14 @@ import {
 import { retroAudio } from '../audio/retroAudio';
 import type { MusicTrackId } from '../audio/retroMusic';
 import { PIXEL_FONT } from '../ui/fonts';
-import { GAME_HEIGHT, GAME_WIDTH, WORLD_ZOOM } from '../ui/display';
+import { GAME_HEIGHT, GAME_WIDTH, UI_ZOOM, WORLD_ZOOM } from '../ui/display';
 import { TownZone } from '../zones/TownZone';
 import { isVillageId, type VillageId } from '../world/villageData';
 import { progress } from '../state/progress';
 import { STORY_START_ZONE } from '../state/progress';
+import { COMPLETED_FLAG, readSave, writeSave } from '../state/saveGame';
+import { SPELLS, canAfford, payCost, type SpellId } from '../magic/spells';
+import type { RingOpenPayload } from '../ui/RingMenu';
 import { ENEMY_CATALOG } from '../combat/enemyCatalog';
 import { destroyBehaviorFx, updateBehavior } from '../combat/EnemyBehaviors';
 import { EnemyProjectiles } from '../combat/Projectiles';
@@ -73,6 +76,14 @@ export interface CarryState {
   inventory: Inventory;
 }
 
+export interface SpawnOverride {
+  x: number;
+  y: number;
+  /** Goudvis' position; defaults to right beside the hero. */
+  dogX?: number;
+  dogY?: number;
+}
+
 export interface GameSceneInitData {
   zone?: ZoneId;
   carry?: CarryState;
@@ -80,7 +91,7 @@ export interface GameSceneInitData {
   interior?: string;
   village?: ZoneId;
   /** Override the spawn position (e.g. just outside a door). */
-  spawn?: { x: number; y: number };
+  spawn?: SpawnOverride;
 }
 
 const WEAPON_MAX_LEVEL = 3;
@@ -175,7 +186,7 @@ export class GameScene extends Phaser.Scene {
   private zoneCtl: ZoneController | null = null;
   private interiorId: string | undefined;
   private villageId: ZoneId | undefined;
-  private spawnOverride: { x: number; y: number } | undefined;
+  private spawnOverride: SpawnOverride | undefined;
 
   // Waves, enemy bullets & status effects
   private waves: WaveDirector | null = null;
@@ -193,13 +204,13 @@ export class GameScene extends Phaser.Scene {
     d: Phaser.Input.Keyboard.Key;
     space: Phaser.Input.Keyboard.Key;
     e: Phaser.Input.Keyboard.Key;
-    one: Phaser.Input.Keyboard.Key;
-    two: Phaser.Input.Keyboard.Key;
     tab: Phaser.Input.Keyboard.Key;
     r: Phaser.Input.Keyboard.Key;
   };
 
   private hudSyncAccum = 0;
+  /** [Q] was pressed; handled in the next update. */
+  private ringRequested = false;
 
   constructor() {
     super({ key: 'GameScene' });
@@ -211,6 +222,7 @@ export class GameScene extends Phaser.Scene {
     this.villageId = data?.village;
     this.spawnOverride = data?.spawn;
     this.transitioning = false;
+    this.ringRequested = false;
     this.gameOver = false;
     this.victory = false;
     this.portalOpen = false;
@@ -315,7 +327,10 @@ export class GameScene extends Phaser.Scene {
       this.createHeroAndDog(this.zoneCtl.heroSpawn, this.zoneCtl.dogSpawn);
       if (this.spawnOverride) {
         this.hero.setPosition(this.spawnOverride.x, this.spawnOverride.y);
-        this.dog.sprite.setPosition(this.spawnOverride.x - 14, this.spawnOverride.y + 4);
+        this.dog.sprite.setPosition(
+          this.spawnOverride.dogX ?? this.spawnOverride.x - 14,
+          this.spawnOverride.dogY ?? this.spawnOverride.y + 4,
+        );
         this.heroFacing = 'down';
         this.hero.setFrame(0);
       }
@@ -356,9 +371,14 @@ export class GameScene extends Phaser.Scene {
     this.game.events.on('request-restart-field', this.onRestartFieldRequest, this);
     this.events.once(Phaser.Scenes.Events.SHUTDOWN, () => {
       this.game.events.off('request-restart-field', this.onRestartFieldRequest, this);
+      this.game.events.off('request-save', this.saveGame, this);
+      this.game.events.off('ring-cast', this.castSpell, this);
     });
+    this.game.events.on('request-save', this.saveGame, this);
+    this.game.events.on('ring-cast', this.castSpell, this);
 
     this.emitHudState();
+    this.saveGame();
 
     if (this.zoneCtl) {
       // Villages show their own intro (first visit only); fields always do
@@ -759,6 +779,7 @@ export class GameScene extends Phaser.Scene {
         this.dog.hp = this.dog.maxHp;
         this.emitHudState();
       },
+      storyAdvanced: () => this.saveGame(),
       addIngredients: (delta) => {
         for (const [k, v] of Object.entries(delta) as Array<[IngredientType, number]>) {
           this.inventory[k] += v;
@@ -807,7 +828,7 @@ export class GameScene extends Phaser.Scene {
         );
         if (this.dog.hp <= 0) {
           this.emitMessage(
-            'Goudvis is exhausted! Cast [2] Heal to get her right back on her paws.',
+            'Goudvis is exhausted! Cast Heal [Q] to get her right back on her paws.',
             3600,
           );
         }
@@ -843,11 +864,14 @@ export class GameScene extends Phaser.Scene {
       d: kb.addKey(Phaser.Input.Keyboard.KeyCodes.D),
       space: kb.addKey(Phaser.Input.Keyboard.KeyCodes.SPACE),
       e: kb.addKey(Phaser.Input.Keyboard.KeyCodes.E),
-      one: kb.addKey(Phaser.Input.Keyboard.KeyCodes.ONE),
-      two: kb.addKey(Phaser.Input.Keyboard.KeyCodes.TWO),
       tab: kb.addKey(Phaser.Input.Keyboard.KeyCodes.TAB),
       r: kb.addKey(Phaser.Input.Keyboard.KeyCodes.R),
     };
+
+    // An event rather than JustDown: holding Q must not reopen the ring via key repeat
+    kb.on('keydown-Q', (ev: KeyboardEvent) => {
+      if (!ev.repeat) this.ringRequested = true;
+    });
 
     kb.addCapture([
       Phaser.Input.Keyboard.KeyCodes.TAB,
@@ -861,6 +885,8 @@ export class GameScene extends Phaser.Scene {
 
   public update(_time: number, delta: number): void {
     const dt = Math.min(delta, 50);
+    const ringRequested = this.ringRequested;
+    this.ringRequested = false;
 
     if (this.transitioning) return;
 
@@ -897,6 +923,11 @@ export class GameScene extends Phaser.Scene {
       return;
     }
 
+    if (ringRequested) {
+      this.openMagicRing();
+      return;
+    }
+
     // Character switch
     if (Phaser.Input.Keyboard.JustDown(this.keys.tab)) {
       this.cancelCharge();
@@ -909,12 +940,6 @@ export class GameScene extends Phaser.Scene {
     // Other actions
     if (Phaser.Input.Keyboard.JustDown(this.keys.e)) {
       this.performInteractOrSniff();
-    }
-    if (Phaser.Input.Keyboard.JustDown(this.keys.one)) {
-      this.castFireball();
-    }
-    if (Phaser.Input.Keyboard.JustDown(this.keys.two)) {
-      this.castHeal();
     }
 
     // Entities
@@ -1533,7 +1558,7 @@ export class GameScene extends Phaser.Scene {
     }
 
     if (this.dog.hp <= 0) {
-      this.emitMessage('Goudvis is too tired to sniff. Cast [2] Heal!', 2600);
+      this.emitMessage('Goudvis is too tired to sniff. Cast Heal [Q]!', 2600);
       return;
     }
 
@@ -1586,17 +1611,29 @@ export class GameScene extends Phaser.Scene {
     this.emitHudState();
   }
 
-  private castFireball(): void {
-    if (this.inventory.ash < 1 || this.inventory.wax < 1) {
-      this.emitMessage(
-        'Fireball requires 1 Ash + 1 Wax. Press [E] so Goudvis can sniff out hidden herbs!',
-        2800,
-      );
-      return;
-    }
+  /** Freeze the world and let the HUD show the ring around the active character. */
+  private openMagicRing(): void {
+    this.cancelCharge();
+    const actor = this.activeChar === 'hero' ? this.hero : this.dog.sprite;
+    const view = this.cameras.main.worldView;
+    const toUi = WORLD_ZOOM / UI_ZOOM;
+    this.game.events.emit('ring-open', {
+      x: (actor.x - view.x) * toUi,
+      y: (actor.y - view.y) * toUi,
+      inventory: { ...this.inventory },
+    } satisfies RingOpenPayload);
+    this.scene.pause();
+  }
 
-    this.inventory.ash -= 1;
-    this.inventory.wax -= 1;
+  private castSpell(id: SpellId): void {
+    const spell = SPELLS.find((s) => s.id === id);
+    if (!spell || !canAfford(this.inventory, spell)) return;
+    payCost(this.inventory, spell);
+    if (id === 'fireball') this.castFireball();
+    else this.castHeal();
+  }
+
+  private castFireball(): void {
     retroAudio.castFire();
 
     const origin = this.activeChar === 'hero' ? this.hero : this.dog.sprite;
@@ -1680,16 +1717,6 @@ export class GameScene extends Phaser.Scene {
   }
 
   private castHeal(): void {
-    if (this.inventory.root < 1 || this.inventory.water < 1) {
-      this.emitMessage(
-        'Heal requires 1 Root + 1 Water. Press [E] so Goudvis can search for herbs!',
-        2800,
-      );
-      return;
-    }
-
-    this.inventory.root -= 1;
-    this.inventory.water -= 1;
     retroAudio.castHeal();
 
     const heroHeal = 50;
@@ -1947,10 +1974,34 @@ export class GameScene extends Phaser.Scene {
     };
   }
 
+  private inTown(): boolean {
+    return isVillageId(this.zone) || this.zone === 'interior';
+  }
+
+  /**
+   * Save to the current slot. Called on entering any area, after every village
+   * conversation, and from the pause menu (villages only: fields restart from
+   * their entrance, so their one save is the checkpoint made on arrival).
+   */
+  private saveGame(): void {
+    if (progress.slot === null || this.transitioning) return;
+    const ok = writeSave(progress.slot, {
+      zone: this.zone,
+      interior: this.interiorId,
+      village: this.villageId,
+      spawn: this.inTown()
+        ? { x: this.hero.x, y: this.hero.y, dogX: this.dog.sprite.x, dogY: this.dog.sprite.y }
+        : undefined,
+      carry: this.buildCarry(),
+      flags: progress.allFlags(),
+    });
+    this.game.events.emit('save-result', ok);
+  }
+
   /** Fade out and continue in another area with all stats intact. */
   private travel(
     zone: ZoneId,
-    opts: { interior?: string; village?: ZoneId; spawn?: { x: number; y: number } } = {},
+    opts: { interior?: string; village?: ZoneId; spawn?: SpawnOverride } = {},
   ): void {
     if (this.transitioning) return;
     this.transitioning = true;
@@ -2107,6 +2158,10 @@ export class GameScene extends Phaser.Scene {
 
   private winGame(text: string): void {
     this.victory = true;
+    // Keep the lake checkpoint, so a finished slot can replay the finale
+    progress.set(COMPLETED_FLAG);
+    const save = progress.slot === null ? null : readSave(progress.slot);
+    if (progress.slot !== null && save) writeSave(progress.slot, { ...save, flags: progress.allFlags() });
     this.cancelCharge();
     this.hero.setVelocity(0, 0);
     retroAudio.victoryFanfare();
@@ -2346,12 +2401,12 @@ export class GameScene extends Phaser.Scene {
     });
   }
 
-  /** Retry the current field with the stats the player entered it with. */
   /** Retry the current area with the stats the player entered it with (story flags are kept). */
   private restartCurrentField(): void {
     this.scene.restart({
       zone: this.zone,
-      carry: this.entryCarry
+      // Villages have nothing to retry: keep gifts received since arriving
+      carry: this.inTown() ? this.buildCarry() : this.entryCarry
         ? { ...this.entryCarry, inventory: { ...this.entryCarry.inventory } }
         : undefined,
       interior: this.interiorId,
@@ -2366,9 +2421,8 @@ export class GameScene extends Phaser.Scene {
 
   private handleRestartKey(): void {
     if (this.victory) {
-      // The sun is back: a brand-new adventure starts at home
-      progress.reset();
-      this.scene.restart({ zone: STORY_START_ZONE });
+      this.scene.stop('HudScene');
+      this.scene.start('MenuScene');
     } else {
       this.restartCurrentField();
     }
@@ -2416,6 +2470,7 @@ export class GameScene extends Phaser.Scene {
       muted: retroAudio.isMuted(),
       gameOver: this.gameOver,
       victory: this.victory,
+      canSave: this.inTown() && progress.slot !== null,
     };
     this.game.events.emit('hud-update', state);
   }

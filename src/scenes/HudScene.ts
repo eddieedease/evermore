@@ -1,8 +1,10 @@
 import Phaser from 'phaser';
 import type { DogState, HudState } from '../types';
+import type { SpellId } from '../magic/spells';
 import { retroAudio } from '../audio/retroAudio';
 import { FONT_HEADING, FONT_UI, pixelText } from '../ui/fonts';
 import { useUiCamera } from '../ui/display';
+import { RingMenu, type RingOpenPayload } from '../ui/RingMenu';
 
 const DOG_STATE_LABELS: Record<DogState, string> = {
   follow: 'Following',
@@ -17,7 +19,7 @@ const CONTROLS: Array<[string, string]> = [
   ['Space (hold)', 'Attack / charge'],
   ['E', 'Talk · Read · Sniff'],
   ['Tab', 'Switch Hero / Goudvis'],
-  ['1 / 2', 'Fireball / Heal'],
+  ['Q', 'Magic ring'],
   ['P / Esc', 'Pause'],
   ['F / M', 'Fullscreen / Audio'],
 ];
@@ -102,6 +104,11 @@ export class HudScene extends Phaser.Scene {
   private pauseFsText!: Phaser.GameObjects.Text;
   private pauseSfxText!: Phaser.GameObjects.Text;
   private controlsOverlay!: Phaser.GameObjects.Container;
+  private pauseSaveText!: Phaser.GameObjects.Text;
+  private canSave = false;
+  private savedToast!: Phaser.GameObjects.Text;
+
+  private ring!: RingMenu;
 
   constructor() {
     super({ key: 'HudScene' });
@@ -121,12 +128,20 @@ export class HudScene extends Phaser.Scene {
     this.buildDialogBox();
     this.buildPauseOverlay();
     this.buildControlsOverlay();
+    this.ring = new RingMenu(this, 450);
+    this.savedToast = this.add
+      .text(632, 104, '', txt('#8ef5a8', FONT_UI, { stroke: '#0b1018', strokeThickness: 4 }))
+      .setOrigin(1, 0)
+      .setDepth(550)
+      .setAlpha(0);
     this.setupGlobalShortcuts();
 
     this.game.events.on('hud-update', this.onHudUpdate, this);
     this.game.events.on('hud-message', this.onHudMessage, this);
     this.game.events.on('hud-message-hide', this.hideDialog, this);
     this.game.events.on('hud-banner', this.onBanner, this);
+    this.game.events.on('ring-open', this.onRingOpen, this);
+    this.game.events.on('save-result', this.onSaveResult, this);
     this.scale.on('enterfullscreen', this.refreshLabels, this);
     this.scale.on('leavefullscreen', this.refreshLabels, this);
 
@@ -135,6 +150,8 @@ export class HudScene extends Phaser.Scene {
       this.game.events.off('hud-message', this.onHudMessage, this);
       this.game.events.off('hud-message-hide', this.hideDialog, this);
       this.game.events.off('hud-banner', this.onBanner, this);
+      this.game.events.off('ring-open', this.onRingOpen, this);
+      this.game.events.off('save-result', this.onSaveResult, this);
       this.scale.off('enterfullscreen', this.refreshLabels, this);
       this.scale.off('leavefullscreen', this.refreshLabels, this);
     });
@@ -246,10 +263,10 @@ export class HudScene extends Phaser.Scene {
     const bg = this.add.rectangle(x, y, w, h, 0x0f1621, 0.88).setOrigin(0);
     bg.setStrokeStyle(1, 0x4b627d, 0.95);
 
-    this.add.text(x + 7, y + 2, 'ALCHEMY', txt('#9ecbff'));
+    this.add.text(x + 7, y + 2, 'MAGIC  [Q] Open ring', txt('#9ecbff'));
     this.invText = this.add.text(x + 7, y + 18, 'Ash:1 Wax:1 Rt:1 Wt:1', txt('#eef3f8'));
-    this.spellFireText = this.add.text(x + 7, y + 34, '[1] Fireball (Ash+Wax)', txt('#ffb469'));
-    this.spellHealText = this.add.text(x + 7, y + 50, '[2] Heal (Root+Water)', txt('#8cf295'));
+    this.spellFireText = this.add.text(x + 7, y + 34, 'Fireball (Ash+Wax)', txt('#ffb469'));
+    this.spellHealText = this.add.text(x + 7, y + 50, 'Heal (Root+Water)', txt('#8cf295'));
     this.add.rectangle(x + 6, y + 69, w - 12, 1, 0x4b627d, 0.7).setOrigin(0);
     this.objectiveText = this.add.text(x + 7, y + 73, '', txt('#e5d483'));
   }
@@ -303,15 +320,23 @@ export class HudScene extends Phaser.Scene {
     const dimmer = this.add.rectangle(320, 200, 640, 400, 0x06090e, 0.74);
     dimmer.setInteractive();
 
-    const panel = this.add.rectangle(320, 200, 268, 252, 0x111a26, 0.96);
+    const panel = this.add.rectangle(320, 200, 268, 282, 0x111a26, 0.96);
     panel.setStrokeStyle(2, 0xd4b978, 1);
 
-    const title = this.add.text(320, 100, 'PAUSED', txt('#ffe078', FONT_HEADING)).setOrigin(0.5);
+    const title = this.add.text(320, 82, 'PAUSED', txt('#ffe078', FONT_HEADING)).setOrigin(0.5);
 
     const items: Phaser.GameObjects.GameObject[] = [dimmer, panel, title];
 
-    const specs: Array<{ label: string; action: () => void; tag?: 'fs' | 'sfx' }> = [
+    const specs: Array<{ label: string; action: () => void; tag?: 'fs' | 'sfx' | 'save' }> = [
       { label: 'RESUME', action: () => this.setPaused(false) },
+      {
+        label: 'SAVE GAME',
+        action: () => {
+          if (this.canSave) this.game.events.emit('request-save');
+          else retroAudio.armorClink();
+        },
+        tag: 'save',
+      },
       {
         label: 'RESTART AREA',
         action: () => {
@@ -333,7 +358,7 @@ export class HudScene extends Phaser.Scene {
     ];
 
     specs.forEach((spec, idx) => {
-      const y = 138 + idx * 30;
+      const y = 118 + idx * 30;
       const bg = this.add.rectangle(320, y, 224, 24, 0x1a2838, 0.95);
       bg.setStrokeStyle(1, 0x4c6680, 1);
       bg.setInteractive({ useHandCursor: true });
@@ -341,6 +366,7 @@ export class HudScene extends Phaser.Scene {
       const text = this.add.text(320, y, spec.label, txt('#e6eff8')).setOrigin(0.5);
       if (spec.tag === 'fs') this.pauseFsText = text;
       if (spec.tag === 'sfx') this.pauseSfxText = text;
+      if (spec.tag === 'save') this.pauseSaveText = text;
 
       bg.on('pointerover', () => {
         if (this.pauseSelected !== idx) {
@@ -404,6 +430,20 @@ export class HudScene extends Phaser.Scene {
       if (!this.controlsOverlay.visible) fn();
     };
 
+    // Magic ring: turn, cast or close
+    const inRing = (fn: () => void) => (ev: KeyboardEvent) => {
+      if (this.ring.isOpen && !ev.repeat) fn();
+    };
+    for (const key of ['LEFT', 'A', 'UP', 'W']) kb.on(`keydown-${key}`, inRing(() => this.ring.turn(-1)));
+    for (const key of ['RIGHT', 'D', 'DOWN', 'S']) kb.on(`keydown-${key}`, inRing(() => this.ring.turn(1)));
+    for (const key of ['SPACE', 'ENTER', 'E']) {
+      kb.on(`keydown-${key}`, inRing(() => {
+        const spell = this.ring.confirm();
+        if (spell) this.closeRing(spell);
+      }));
+    }
+    kb.on('keydown-Q', inRing(() => this.closeRing()));
+
     kb.on('keydown-P', onlyWhenNotInControls(() => this.togglePause()));
     kb.on('keydown-ESC', onlyWhenNotInControls(() => this.togglePause()));
     kb.on('keydown-F', () => this.toggleFullscreen());
@@ -426,8 +466,32 @@ export class HudScene extends Phaser.Scene {
     });
   }
 
+  private onRingOpen(payload: RingOpenPayload): void {
+    this.ring.open(payload);
+  }
+
+  private closeRing(cast?: SpellId): void {
+    this.ring.close();
+    // Resume after this frame's input, so the same key press can't also swing the club
+    this.time.delayedCall(0, () => {
+      this.scene.resume('GameScene');
+      if (cast) this.game.events.emit('ring-cast', cast);
+    });
+  }
+
+  private onSaveResult(ok: boolean): void {
+    this.savedToast.setText(ok ? 'Game saved' : 'Could not save!').setColor(ok ? '#8ef5a8' : '#ff8a8a');
+    this.tweens.killTweensOf(this.savedToast);
+    this.savedToast.setAlpha(1);
+    this.tweens.add({ targets: this.savedToast, alpha: 0, delay: 1400, duration: 400 });
+  }
+
   private togglePause(): void {
     retroAudio.unlock();
+    if (this.ring.isOpen) {
+      this.closeRing();
+      return;
+    }
     this.setPaused(!this.paused);
   }
 
@@ -478,12 +542,17 @@ export class HudScene extends Phaser.Scene {
     if (this.pauseFsText) {
       this.pauseFsText.setText(`FULLSCREEN: ${this.scale.isFullscreen ? 'ON' : 'OFF'}`);
     }
+    if (this.pauseSaveText) {
+      this.pauseSaveText.setText(this.canSave ? 'SAVE GAME' : 'SAVE: VILLAGES ONLY');
+      this.pauseSaveText.setAlpha(this.canSave ? 1 : 0.5);
+    }
     if (this.pauseSfxText) {
       this.pauseSfxText.setText(`AUDIO: ${retroAudio.isMuted() ? 'OFF' : 'ON'}`);
     }
   }
 
   private onHudUpdate(state: HudState): void {
+    this.canSave = state.canSave;
     const heroRatio = Phaser.Math.Clamp(state.heroHp / state.heroMaxHp, 0, 1);
     this.heroHpBar.width = Math.round(PARTY_BAR_W * heroRatio);
     this.heroHpBar.fillColor = heroRatio < 0.3 ? 0xe64949 : 0x49c964;

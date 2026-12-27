@@ -77,6 +77,7 @@ export function generateAllTextures(scene: Phaser.Scene): void {
   generateDogSprites(scene);
   generateEnemySprites(scene);
   generateItemAndEffectSprites(scene);
+  generateSpellIcons(scene);
 }
 
 function generateEnvironmentTiles(scene: Phaser.Scene): void {
@@ -1284,5 +1285,55 @@ function generateItemAndEffectSprites(scene: Phaser.Scene): void {
       '............',
     ],
     { o: '#13263a', W: '#dff7ff', B: '#7ad4fa', b: '#3fa2dc', d: '#2472ad' },
+  );
+}
+
+/** 16x16 icons for the magic ring menu. */
+function generateSpellIcons(scene: Phaser.Scene): void {
+  createPixelTexture(
+    scene,
+    'icon-fireball',
+    [
+      '.......k........',
+      '......krk..k....',
+      '.....krrk.krk...',
+      '.....krrkkrrk...',
+      '..k.krrorkrrk...',
+      '.krkkroorrrrk...',
+      '.krrrrooorrrrk..',
+      '.krrooooooorrk..',
+      'krroooyyoooorrk.',
+      'krrooyyyyoooork.',
+      'krrooyywyyooork.',
+      'krrooywwwyoorrk.',
+      '.krrooywwyoork..',
+      '..krroyyyoorrk..',
+      '...kkrrrrrrkk...',
+      '.....kkkkkk.....',
+    ],
+    { k: '#3a0f12', r: '#c8321e', o: '#ff7b29', y: '#ffd24c', w: '#fff6cf' },
+  );
+  createPixelTexture(
+    scene,
+    'icon-heal',
+    [
+      '................',
+      '..kkkk....kkkk..',
+      '.kggggk..kggggk.',
+      'kglllggkkggggddk',
+      'kglwlgggggggggdk',
+      'kgllggwwwwggggdk',
+      'kgggggwwwwggggdk',
+      'kgggwwwwwwwwggdk',
+      '.kggwwwwwwwwgdk.',
+      '..kgggwwwwggdk..',
+      '...kggwwwwgdk...',
+      '....kgggggdk....',
+      '.....kgggdk.....',
+      '......kgdk......',
+      '.......kk.......',
+      '................',
+    ],
+    { k: '#0f2e1c', g: '#3fb85a', l: '#8cf295', d: '#2a8445', w: '#f4fff2' },
   );
 }

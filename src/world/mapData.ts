@@ -76,7 +76,7 @@ export const SIGN_POSTS: SignDef[] = [
   {
     col: 27,
     row: 8,
-    text: 'ANCIENT RUINS — Beneath these stones lies the Spider Lair. Clear the valley to break the seal! [1] Fireball (Ash+Wax) · [2] Heal (Root+Water).',
+    text: 'ANCIENT RUINS — Beneath these stones lies the Spider Lair. Clear the valley to break the seal! [Q] Magic ring: Fireball (Ash+Wax) · Heal (Root+Water).',
   },
 ];
 

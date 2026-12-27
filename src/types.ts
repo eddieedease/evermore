@@ -49,7 +49,7 @@ export interface HudState {
   level: number;
   xp: number;
   xpToNext: number;
-  /** Wave status line, e.g. "GOLF 2/5 · 4 OVER" (null outside action levels). */
+  /** Wave status line, e.g. "WAVE 2/5 · 4 LEFT" (null outside action levels). */
   waveText: string | null;
   portalOpen: boolean;
   /** Objective line shown in the alchemy panel. */
@@ -62,6 +62,8 @@ export interface HudState {
   muted: boolean;
   gameOver: boolean;
   victory: boolean;
+  /** Manual saving is possible here (villages). */
+  canSave: boolean;
 }
 
 export const INGREDIENT_META: Record<

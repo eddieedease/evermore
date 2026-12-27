@@ -304,7 +304,7 @@ export class FrostLakeZone implements ZoneController {
       if (Phaser.Math.Distance.Between(actor.x, actor.y, this.altarX, this.altarY) < 22) {
         this.won = true;
         this.host.winGame(
-          'THE SUN RETURNS! You place the five Sun Shards upon the Sun Altar and Frost Lake thaws in golden warmth. You and Goudvis have saved EVERMORE! Press [R] for a new adventure.',
+          'THE SUN RETURNS! You place the five Sun Shards upon the Sun Altar and Frost Lake thaws in golden warmth. You and Goudvis have saved EVERMORE! Press [R] to return to the title screen.',
         );
       }
     }

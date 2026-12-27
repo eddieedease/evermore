@@ -91,6 +91,8 @@ export interface ZoneHost {
   banner(title: string, subtitle: string): void;
   /** Fade out and continue in another zone, keeping all stats. */
   goTo(zone: ZoneId, opts?: { interior?: string; village?: ZoneId; spawn?: { x: number; y: number } }): void;
+  /** A conversation ended (flags or items may have changed): autosave. */
+  storyAdvanced(): void;
   healParty(): void;
   addIngredients(delta: Partial<Record<IngredientType, number>>): void;
 }

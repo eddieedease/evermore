@@ -50,7 +50,7 @@ export class ShadowCryptZone implements ZoneController {
   public readonly heroFacing = 'up' as const;
   public readonly sniffSpots = CRYPT_SNIFF_SPOTS;
   public readonly introMessage =
-    'TWILIGHT CRYPT: Your lantern oil slowly drains! Light all 4 braziers with a CHARGED swing or [1] Fireball. Wraiths are intangible in the dark — lure them into firelight! [Tab] Goudvis sees in the dark.';
+    'TWILIGHT CRYPT: Your lantern oil slowly drains! Light all 4 braziers with a CHARGED swing or a Fireball [Q]. Wraiths are intangible in the dark — lure them into firelight! [Tab] Goudvis sees in the dark.';
   public readonly deathMessage =
     'Swallowed by the darkness... Press [R] to retry Twilight Crypt!';
 

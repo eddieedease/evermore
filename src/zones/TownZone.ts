@@ -447,6 +447,7 @@ export class TownZone implements ZoneController {
     if (onEnd) {
       onEnd();
       retroAudio.digFound();
+      this.host.storyAdvanced();
     }
     this.refreshExit();
     this.host.refreshHud();

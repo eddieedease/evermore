@@ -169,7 +169,7 @@ const lies: NpcDef = {
       return {
         lines: [
           'Heading out on a journey? Take a handful of alchemy herbs from my garden.',
-          'Mix Ash and Wax for a Fireball [1], or Root and Water to cast Heal [2].',
+          'Press [Q] to open your magic ring. Ash and Wax make a Fireball, Root and Water cast Heal.',
           'And don\'t forget Goudvis: press [E] and she\'ll sniff out hidden ingredients!',
         ],
         onEnd: () => {

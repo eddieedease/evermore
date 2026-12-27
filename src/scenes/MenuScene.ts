@@ -1,14 +1,25 @@
 import Phaser from 'phaser';
 import { retroAudio } from '../audio/retroAudio';
-import { FONT_HEADING, FONT_TITLE, FONT_UI, pixelText } from '../ui/fonts';
+import { FONT_TITLE, FONT_UI, pixelText } from '../ui/fonts';
 import { useUiCamera } from '../ui/display';
 import type { ZoneId } from '../types';
 import type { CarryState, GameSceneInitData } from './GameScene';
 
 import { STORY_START_ZONE, progress } from '../state/progress';
+import { SAVE_SLOTS, describeSave, latestSlot, readSave, type SaveSlot } from '../state/saveGame';
+
+interface MenuItem {
+  label: string;
+  action: () => void;
+  disabled?: boolean;
+}
 
 export class MenuScene extends Phaser.Scene {
-  private startBtnBg!: Phaser.GameObjects.Rectangle;
+  private view: Phaser.GameObjects.Container | null = null;
+  private items: MenuItem[] = [];
+  private buttons: Array<{ bg: Phaser.GameObjects.Rectangle; text: Phaser.GameObjects.Text }> = [];
+  private selected = 0;
+  private onBack: (() => void) | undefined;
   private starting = false;
 
   constructor() {
@@ -18,6 +29,7 @@ export class MenuScene extends Phaser.Scene {
   public create(): void {
     useUiCamera(this);
     this.starting = false;
+    this.view = null;
 
     // Ensure GameScene and HudScene are cleanly stopped when returning to main menu
     if (this.scene.isActive('HudScene') || this.scene.isPaused('HudScene')) {
@@ -29,7 +41,7 @@ export class MenuScene extends Phaser.Scene {
 
     this.buildRetroBackdrop();
     this.buildTitleHeader();
-    this.buildStartButton();
+    this.showMain();
     this.setupKeyboard();
 
     this.cameras.main.fadeIn(300, 10, 14, 18);
@@ -125,37 +137,132 @@ export class MenuScene extends Phaser.Scene {
       .setOrigin(0.5);
   }
 
-  private buildStartButton(): void {
-    const y = 216;
-    this.startBtnBg = this.add.rectangle(320, y, 276, 38, 0x263c54, 0.94);
-    this.startBtnBg.setStrokeStyle(2, 0xffe066, 1);
-    this.startBtnBg.setInteractive({ useHandCursor: true });
+  // ------------------------------------------------------------ menu views
 
-    const label = this.add
-      .text(320, y, 'START ADVENTURE', pixelText('#ffe680', FONT_HEADING))
-      .setOrigin(0.5);
+  private showMain(): void {
+    const latest = latestSlot();
+    const save = latest === null ? null : readSave(latest);
+    if (latest === null || !save) {
+      this.showView(null, [{ label: 'START ADVENTURE', action: () => this.startAdventure(STORY_START_ZONE, 1) }]);
+      return;
+    }
+    this.showView(describeSave(save), [
+      { label: 'CONTINUE', action: () => this.continueAdventure(latest) },
+      { label: 'NEW GAME', action: () => this.showSlots('new') },
+      { label: 'LOAD GAME', action: () => this.showSlots('load') },
+    ]);
+  }
 
-    this.tweens.add({
-      targets: [this.startBtnBg, label],
-      scale: 1.04,
-      duration: 700,
-      yoyo: true,
-      repeat: -1,
-      ease: 'Sine.easeInOut',
+  private showSlots(mode: 'new' | 'load'): void {
+    const items: MenuItem[] = SAVE_SLOTS.map((slot) => {
+      const save = readSave(slot);
+      return {
+        label: `${slot}. ${save ? describeSave(save) : 'Empty'}`,
+        disabled: mode === 'load' && !save,
+        action: () => {
+          if (mode === 'load') this.continueAdventure(slot);
+          else if (save) this.showOverwrite(slot);
+          else this.startAdventure(STORY_START_ZONE, slot);
+        },
+      };
     });
+    items.push({ label: 'Back', action: () => this.showMain() });
+    this.showView(mode === 'new' ? 'Choose a slot for your new game' : 'Load which game?', items, () => this.showMain());
+  }
 
-    this.add
-      .text(320, 254, 'press ENTER or SPACE', pixelText('#c2d3e6', FONT_UI, { stroke: '#0c121a', strokeThickness: 3 }))
-      .setOrigin(0.5);
+  private showOverwrite(slot: SaveSlot): void {
+    const back = () => this.showSlots('new');
+    this.showView(
+      `Overwrite slot ${slot}? The old game will be lost.`,
+      [
+        { label: 'Cancel', action: back },
+        { label: 'Overwrite', action: () => this.startAdventure(STORY_START_ZONE, slot) },
+      ],
+      back,
+    );
+  }
 
-    this.startBtnBg.on('pointerdown', () => this.startAdventure(STORY_START_ZONE));
+  private showView(caption: string | null, items: MenuItem[], onBack?: () => void): void {
+    this.view?.destroy();
+    this.items = items;
+    this.onBack = onBack;
+    this.selected = Math.max(0, items.findIndex((i) => !i.disabled));
+
+    const outline = { stroke: '#0c121a', strokeThickness: 3 };
+    const objects: Phaser.GameObjects.GameObject[] = [];
+    if (caption) {
+      objects.push(this.add.text(320, 168, caption, pixelText('#c2d3e6', FONT_UI, outline)).setOrigin(0.5));
+    }
+    this.buttons = items.map((item, i) => {
+      const y = 200 + i * 36;
+      const bg = this.add.rectangle(320, y, 296, 30, 0x1a2838, 0.94);
+      const text = this.add.text(320, y, item.label, pixelText('#d8e4f0', FONT_UI)).setOrigin(0.5);
+      if (item.disabled) text.setAlpha(0.45);
+      else {
+        bg.setInteractive({ useHandCursor: true });
+        bg.on('pointerover', () => {
+          this.selected = i;
+          this.refreshSelection();
+        });
+        bg.on('pointerdown', () => {
+          this.selected = i;
+          this.activate();
+        });
+      }
+      objects.push(bg, text);
+      return { bg, text };
+    });
+    objects.push(
+      this.add
+        .text(320, 200 + items.length * 36 - 4, 'press ENTER or SPACE', pixelText('#c2d3e6', FONT_UI, outline))
+        .setOrigin(0.5),
+    );
+    this.view = this.add.container(0, 0, objects);
+    this.refreshSelection();
+  }
+
+  private refreshSelection(): void {
+    this.buttons.forEach(({ bg, text }, i) => {
+      const on = i === this.selected;
+      bg.setFillStyle(on ? 0x263c54 : 0x1a2838, 0.94);
+      bg.setStrokeStyle(on ? 2 : 1, on ? 0xffe066 : 0x4c6680, 1);
+      text.setColor(on ? '#ffe680' : '#d8e4f0');
+    });
+  }
+
+  private moveSelection(delta: number): void {
+    const n = this.items.length;
+    let next = this.selected;
+    do next = (next + delta + n) % n;
+    while (this.items[next].disabled);
+    if (next === this.selected) return;
+    this.selected = next;
+    retroAudio.switchChar();
+    this.refreshSelection();
+  }
+
+  /** Deferred, because the action may destroy the button that is handling input. */
+  private activate(): void {
+    const item = this.items[this.selected];
+    if (this.starting || !item || item.disabled) return;
+    retroAudio.unlock();
+    retroAudio.switchChar();
+    this.time.delayedCall(0, item.action);
   }
 
   private setupKeyboard(): void {
     const kb = this.input.keyboard;
     if (!kb) return;
-    kb.on('keydown-ENTER', () => this.startAdventure(STORY_START_ZONE));
-    kb.on('keydown-SPACE', () => this.startAdventure(STORY_START_ZONE));
+    const confirm = (ev: KeyboardEvent) => {
+      if (!ev.repeat) this.activate();
+    };
+    kb.on('keydown-ENTER', confirm);
+    kb.on('keydown-SPACE', confirm);
+    kb.on('keydown-UP', () => this.moveSelection(-1));
+    kb.on('keydown-W', () => this.moveSelection(-1));
+    kb.on('keydown-DOWN', () => this.moveSelection(1));
+    kb.on('keydown-S', () => this.moveSelection(1));
+    kb.on('keydown-ESC', () => this.onBack?.());
     // Quiet shortcuts (also listed in the pause menu)
     kb.on('keydown-F', () => {
       if (this.scale.isFullscreen) this.scale.stopFullscreen();
@@ -170,22 +277,34 @@ export class MenuScene extends Phaser.Scene {
   /**
    * Starts the game. Passing a later zone (used from the dev console via
    * `__game.scene.getScene('MenuScene').startAdventure('frost_lake')`) jumps
-   * there with sensible stats for that point in the story.
+   * there with sensible stats for that point in the story. Without a slot, nothing is saved.
    */
-  public startAdventure(zone: ZoneId): void {
+  public startAdventure(zone: ZoneId, slot: SaveSlot | null = null): void {
     if (this.starting) return;
     this.starting = true;
     retroAudio.unlock();
     retroAudio.portalOpen();
-    progress.reset();
+    progress.begin(slot);
     if (zone !== STORY_START_ZONE) {
       progress.set('brem_quest');
       progress.set('got_club');
     }
 
     const carry = ZONE_PRESETS[zone];
-    const initData: GameSceneInitData = carry ? { zone, carry } : { zone };
+    this.launchGame(carry ? { zone, carry } : { zone });
+  }
 
+  private continueAdventure(slot: SaveSlot): void {
+    const save = readSave(slot);
+    if (this.starting || !save) return;
+    this.starting = true;
+    retroAudio.portalOpen();
+    progress.begin(slot, save.flags);
+    const { zone, carry, interior, village, spawn } = save;
+    this.launchGame({ zone, carry, interior, village, spawn });
+  }
+
+  private launchGame(initData: GameSceneInitData): void {
     // HUD first, so it already listens when the game scene sends its intro message
     this.scene.launch('HudScene');
     this.scene.start('GameScene', initData);

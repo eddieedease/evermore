@@ -6,11 +6,14 @@
  */
 import type { CarryState } from '../scenes/GameScene';
 import type { ZoneId } from '../types';
+import type { SaveSlot } from './saveGame';
 
 class Progress {
   private flags = new Set<string>();
   /** Last known stats (level, XP, Botknots, HP, ingredients). */
   public stats: CarryState | null = null;
+  /** Slot this adventure saves to; null = never saved (dev zone jumps). */
+  public slot: SaveSlot | null = null;
 
   public has(flag: string): boolean {
     return this.flags.has(flag);
@@ -20,10 +23,15 @@ class Progress {
     this.flags.add(flag);
   }
 
-  /** Start a brand-new adventure. */
-  public reset(): void {
-    this.flags.clear();
+  public allFlags(): string[] {
+    return [...this.flags];
+  }
+
+  /** Start a brand-new adventure, or resume one with its saved flags. */
+  public begin(slot: SaveSlot | null, flags: string[] = []): void {
+    this.flags = new Set(flags);
     this.stats = null;
+    this.slot = slot;
   }
 }
 
