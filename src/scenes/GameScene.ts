@@ -46,9 +46,9 @@ import { PIXEL_FONT } from '../ui/fonts';
 import { GAME_HEIGHT, GAME_WIDTH, UI_ZOOM, WORLD_ZOOM } from '../ui/display';
 import { TownZone } from '../zones/TownZone';
 import { isVillageId, type VillageId } from '../world/villageData';
-import { progress } from '../state/progress';
+import { COMPLETED_FLAG, progress } from '../state/progress';
 import { STORY_START_ZONE } from '../state/progress';
-import { COMPLETED_FLAG, readSave, writeSave } from '../state/saveGame';
+import { readSave, writeSave } from '../state/saveGame';
 import { HERO_STAND, HERO_WINDUP } from '../assets/peopleSheets';
 import { animateEnemy, collapseEnemy, enemyTexture } from '../combat/enemyAnimation';
 import { SPELLS, canAfford, payCost, type SpellId } from '../magic/spells';
@@ -58,7 +58,8 @@ import { destroyBehaviorFx, updateBehavior } from '../combat/EnemyBehaviors';
 import { EnemyProjectiles } from '../combat/Projectiles';
 import { WaveDirector, type WaveScaling } from '../combat/WaveDirector';
 import { LEVEL_WAVES } from '../world/waveData';
-import type { EnemyEntity, EnemyKind, ZoneController, ZoneHost } from '../zones/types';
+import type { BossTarget, EnemyEntity, EnemyKind, ZoneController, ZoneHost } from '../zones/types';
+import { SunSummitZone } from '../zones/SunSummitZone';
 import { ShadowCryptZone } from '../zones/ShadowCryptZone';
 import { FrostLakeZone } from '../zones/FrostLakeZone';
 
@@ -111,6 +112,7 @@ const ZONE_MUSIC: Record<ZoneId, MusicTrackId> = {
   boss_arena: 'crypt',
   shadow_crypt: 'crypt',
   frost_lake: 'frost',
+  sun_summit: 'frost',
   village_home: 'village',
   village_moss: 'village',
   village_snow: 'village',
@@ -307,6 +309,8 @@ export class GameScene extends Phaser.Scene {
       this.zoneCtl = new ShadowCryptZone(this.makeZoneHost());
     } else if (this.zone === 'frost_lake') {
       this.zoneCtl = new FrostLakeZone(this.makeZoneHost());
+    } else if (this.zone === 'sun_summit') {
+      this.zoneCtl = new SunSummitZone(this.makeZoneHost());
     } else if (isVillageId(this.zone)) {
       this.zoneCtl = new TownZone(this.makeZoneHost(), this.zone);
     } else if (this.zone === 'interior') {
@@ -370,6 +374,7 @@ export class GameScene extends Phaser.Scene {
     this.zoneCtl?.spawnContent();
     this.projectiles = new EnemyProjectiles(this);
     this.setupWaves();
+    this.cameraLift = this.zoneCtl?.cameraLift ?? 0;
     this.setupCamera(worldW, worldH);
     this.setupControls();
 
@@ -726,6 +731,15 @@ export class GameScene extends Phaser.Scene {
       hideDialogue: () => this.game.events.emit('hud-message-hide'),
       banner: (title, subtitle) => this.game.events.emit('hud-banner', { title, subtitle }),
       goTo: (zone, opts) => this.travel(zone, opts),
+      heal: (amount) => {
+        this.heroHp = Math.min(this.heroMaxHp, this.heroHp + amount);
+        this.dog.heal(amount);
+        this.emitHudState();
+      },
+      setActive: (who) => {
+        this.cancelCharge();
+        if (this.activeChar !== who) this.switchTo(who);
+      },
       healParty: () => {
         this.heroHp = this.heroMaxHp;
         this.dog.hp = this.dog.maxHp;
@@ -791,17 +805,19 @@ export class GameScene extends Phaser.Scene {
 
   private setupCamera(worldW: number, worldH: number): void {
     const cam = this.cameras.main;
-    // Rooms smaller than the 320x200 view are centred in a dark void
-    const viewW = GAME_WIDTH / WORLD_ZOOM;
-    const viewH = GAME_HEIGHT / WORLD_ZOOM;
-    const bx = worldW < viewW ? -Math.floor((viewW - worldW) / 2) : 0;
-    const by = worldH < viewH ? -Math.floor((viewH - worldH) / 2) : 0;
-    cam.setBounds(bx, by, Math.max(worldW, viewW), Math.max(worldH, viewH));
+    const zoom = this.zoneCtl?.cameraZoom ?? WORLD_ZOOM;
+    const margin = this.zoneCtl?.cameraMargin ?? { x: 0, y: 0 };
+    // Rooms smaller than the view (320x200 at the usual zoom) are centred in a dark void
+    const w = Math.max(worldW + margin.x * 2, GAME_WIDTH / zoom);
+    const h = Math.max(worldH + margin.y, GAME_HEIGHT / zoom);
+    const bx = Math.min(-margin.x, -Math.floor((w - worldW) / 2));
+    const by = margin.y ? -margin.y : -Math.floor((h - worldH) / 2);
+    cam.setBounds(bx, by, w, h);
     if (this.zoneCtl?.cameraBackground) cam.setBackgroundColor(this.zoneCtl.cameraBackground);
     // Integer zoom on the 1280x800 canvas -> 320x200 world viewport, razor-sharp 4x4 pixel blocks
-    cam.setZoom(WORLD_ZOOM);
+    cam.setZoom(zoom);
     cam.setRoundPixels(true);
-    cam.startFollow(this.hero, true, 0.14, 0.14);
+    cam.startFollow(this.hero, true, 0.14, 0.14, 0, this.cameraLift);
   }
 
   private setupControls(): void {
@@ -882,7 +898,7 @@ export class GameScene extends Phaser.Scene {
     }
 
     // Character switch
-    if (Phaser.Input.Keyboard.JustDown(this.keys.tab)) {
+    if (Phaser.Input.Keyboard.JustDown(this.keys.tab) && this.zoneCtl?.canSwitch?.() !== false) {
       this.cancelCharge();
       this.toggleActiveCharacter();
     }
@@ -1049,14 +1065,8 @@ export class GameScene extends Phaser.Scene {
 
   private updateCharacters(dt: number): void {
     const input = this.getInputVector();
-    const bossHeart =
-      this.boss && !this.boss.defeated
-        ? {
-            x: this.boss.heartX,
-            y: this.boss.heartY,
-            open: this.boss.chestOpen,
-          }
-        : null;
+    const boss = this.bossTarget();
+    const bossHeart = boss && !boss.defeated ? { x: boss.heartX, y: boss.heartY, open: boss.chestOpen } : null;
 
     if (this.activeChar === 'hero') {
       const slow = this.heroSlowTimer > 0 ? 0.55 : 1;
@@ -1092,6 +1102,12 @@ export class GameScene extends Phaser.Scene {
       this.dog.updateManual(input.x * speed, input.y * speed, dt);
       // Cat's feet sit 3px higher than the hero's: shift so the footprints line up
       this.heroTrail.record(this.dog.sprite.x, this.dog.sprite.y - 3);
+      if (this.zoneCtl?.heroFrozen) {
+        this.heroTrail.clear();
+        this.hero.setVelocity(0, 0);
+        this.updateHeroAnim(0, 0);
+        return;
+      }
       this.detectHeroFollowStuck(dt);
 
       const dist = Phaser.Math.Distance.Between(
@@ -1180,8 +1196,12 @@ export class GameScene extends Phaser.Scene {
       return;
     }
 
+    this.switchTo(this.activeChar === 'hero' ? 'dog' : 'hero');
+  }
+
+  private switchTo(who: ActiveCharacter): void {
     retroAudio.switchChar();
-    this.activeChar = this.activeChar === 'hero' ? 'dog' : 'hero';
+    this.activeChar = who;
     this.dog.setControlled(this.activeChar === 'dog');
     this.heroTrail.clear();
 
@@ -1370,7 +1390,7 @@ export class GameScene extends Phaser.Scene {
     }
 
     // Check Giant Spider Boss hit in Field 2!
-    if (this.boss && !this.boss.defeated) {
+    if (this.bossTarget()) {
       const res = this.tryHitBoss(
         hitX,
         hitY,
@@ -1387,6 +1407,11 @@ export class GameScene extends Phaser.Scene {
     }
   }
 
+  /** Thraxx, or the boss of the current zone. */
+  private bossTarget(): BossTarget | null {
+    return this.boss ?? this.zoneCtl?.boss ?? null;
+  }
+
   private tryHitBoss(
     hitX: number,
     hitY: number,
@@ -1395,22 +1420,23 @@ export class GameScene extends Phaser.Scene {
     chargeTier: number,
     fromHeroWeapon: boolean,
   ): boolean {
-    if (!this.boss || this.boss.defeated) return false;
-    if (!this.bossAwake) {
+    const boss = this.bossTarget();
+    if (!boss || boss.defeated) return false;
+    if (boss === this.boss && !this.bossAwake) {
       if (this.bossSleepTextCd <= 0) {
         this.bossSleepTextCd = 1200;
-        this.spawnFloatingText(this.boss.heartX, this.boss.heartY + 18, 'DORMANT...', '#cbd5e1');
+        this.spawnFloatingText(boss.heartX, boss.heartY + 18, 'DORMANT...', '#cbd5e1');
       }
       return false;
     }
 
-    const result = this.boss.tryHit(hitX, hitY, radius, damage, chargeTier);
+    const result = boss.tryHit(hitX, hitY, radius, damage, chargeTier);
     if (!result.hit) return false;
 
     if (result.blocked) {
       this.spawnFloatingText(
-        this.boss.heartX,
-        this.boss.heartY + 18,
+        boss.heartX,
+        boss.heartY + 18,
         'ARMORED!',
         '#cbd5e1',
       );
@@ -1418,8 +1444,8 @@ export class GameScene extends Phaser.Scene {
     }
 
     this.spawnFloatingText(
-      this.boss.heartX + Phaser.Math.Between(-16, 16),
-      this.boss.heartY + 12,
+      boss.heartX + Phaser.Math.Between(-16, 16),
+      boss.heartY + 12,
       result.critical ? `CRIT ${result.damageDealt}!` : `${result.damageDealt}`,
       result.critical ? '#ff6996' : '#ffe36e',
     );
@@ -1428,7 +1454,7 @@ export class GameScene extends Phaser.Scene {
       this.grantWeaponXp(4);
     }
 
-    if (result.defeated) {
+    if (result.defeated && boss === this.boss) {
       this.handleBossVictory();
     }
 
@@ -1565,7 +1591,7 @@ export class GameScene extends Phaser.Scene {
     this.cancelCharge();
     const actor = this.activeChar === 'hero' ? this.hero : this.dog.sprite;
     const view = this.cameras.main.worldView;
-    const toUi = WORLD_ZOOM / UI_ZOOM;
+    const toUi = this.cameras.main.zoom / UI_ZOOM;
     this.game.events.emit('ring-open', {
       x: (actor.x - view.x) * toUi,
       y: (actor.y - view.y) * toUi,
@@ -1655,7 +1681,7 @@ export class GameScene extends Phaser.Scene {
             this.damageEnemy(e, blastDmg, targetX, targetY, true, false);
           }
         }
-        if (this.boss && !this.boss.defeated) {
+        if (this.bossTarget()) {
           this.tryHitBoss(targetX, targetY, 34, blastDmg, 2, false);
         }
         fireball.destroy();
@@ -2378,8 +2404,8 @@ export class GameScene extends Phaser.Scene {
 
   private handleRestartKey(): void {
     if (this.victory) {
-      this.scene.stop('HudScene');
-      this.scene.start('MenuScene');
+      // The story is over, the adventures are not
+      this.travel('village_home');
     } else {
       this.restartCurrentField();
     }
@@ -2391,6 +2417,7 @@ export class GameScene extends Phaser.Scene {
       ? Phaser.Math.Clamp(this.chargeHoldMs / maxHold, 0, 1)
       : 0;
 
+    const boss = this.bossTarget();
     const state: HudState = {
       zone: this.zone,
       heroHp: Math.ceil(this.heroHp),
@@ -2412,13 +2439,14 @@ export class GameScene extends Phaser.Scene {
       waveText: this.waves && !this.bossAwake ? this.waves.statusText() : null,
       portalOpen: this.portalOpen,
       ...this.currentObjective(),
-      boss: this.boss && this.bossAwake
+      boss: boss && (boss !== this.boss || this.bossAwake)
         ? {
-            name: this.boss.name,
-            hp: Math.ceil(this.boss.hp),
-            maxHp: this.boss.maxHp,
-            chestOpen: this.boss.chestOpen,
-            defeated: this.boss.defeated,
+            name: boss.name,
+            hp: Math.ceil(boss.hp),
+            maxHp: boss.maxHp,
+            chestOpen: boss.chestOpen,
+            status: boss.status,
+            defeated: boss.defeated,
           }
         : null,
       activeChar: this.activeChar,

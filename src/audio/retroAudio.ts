@@ -194,6 +194,23 @@ class RetroAudio {
     this.playTone(540, 210, 0.14, 'sawtooth', 0.06);
   }
 
+  public vorgrimRoar(): void {
+    this.playTone(96, 34, 0.9, 'sawtooth', 0.13);
+    this.playTone(143, 48, 0.8, 'square', 0.06, 0.05);
+    this.playTone(61, 28, 1.1, 'sawtooth', 0.1, 0.12);
+  }
+
+  public freeze(): void {
+    [1760, 1480, 1245, 988, 740].forEach((n, i) => this.playTone(n, n * 0.94, 0.16, 'triangle', 0.06, i * 0.05));
+  }
+
+  /** Each spark rings one note higher than the last. */
+  public spark(count: number): void {
+    const n = [523.25, 587.33, 659.25, 783.99, 1046.5][Math.min(5, count) - 1];
+    this.playTone(n, n, 0.22, 'triangle', 0.1);
+    this.playTone(n * 2, n * 2, 0.3, 'sine', 0.06, 0.07);
+  }
+
   public levelUp(): void {
     const notes = [392, 523.25, 659.25, 783.99, 1046.5];
     notes.forEach((n, i) => {

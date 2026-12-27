@@ -4,6 +4,20 @@ A retro top-down action RPG inspired by *Secret of Evermore* (SNES), about the a
 
 The sun is growing cold. The Sunstone lies shattered on Frost Lake, and you and Goudvis travel north to gather its five shards.
 
+![Title screen: the hero and Goudvis by the water](docs/screenshots/title.png)
+
+| | |
+|---|---|
+| ![Cloverstead village](docs/screenshots/village.png) | ![Frost Lake](docs/screenshots/lake.png) |
+| ![Vorgrim, the Sun Eater](docs/screenshots/vorgrim.png) | ![Goudvis alone in the dark](docs/screenshots/dark.png) |
+
+<details>
+<summary>One more, from late in the final battle (spoiler)</summary>
+
+![Goudvis leaps back with the Sunstone](docs/screenshots/leap.png)
+
+</details>
+
 ## Run it
 
 ```bash
@@ -11,7 +25,7 @@ npm install
 npm run dev
 ```
 
-`npm run build` makes a production build and `npm run typecheck` only checks types.
+`npm run build` makes a production build in `dist/`, and `npm run typecheck` only checks types. To put the game online, upload the contents of `dist/` to any static web host; a subfolder works too. Opening `dist/index.html` straight from disk does not work, because browsers block that.
 
 ## Controls
 
@@ -38,6 +52,7 @@ In the magic ring: arrows or A/D turn it, Space, Enter or E casts the spell at t
 | 5 | Twilight Crypt | 5 waves in the dark; light 4 braziers with a charged swing or Fireball |
 | 6 | Frosthollow (village) | Seer Vera and Ice Fisher Olaf prepare you for the ice |
 | 7 | Frost Lake | 5 waves and 5 sun shards; only Goudvis can cross thin ice |
+| 8 | Sunless Summit | The final battle against Vorgrim, the Sun Eater, in three acts |
 
 ## Systems
 
@@ -54,9 +69,9 @@ In the magic ring: arrows or A/D turn it, Space, Enter or E casts the spell at t
 | Path | Contents |
 |---|---|
 | `src/scenes/` | Boot, main menu, game and HUD scenes |
-| `src/zones/` | Logic for villages, crypt and frost lake |
+| `src/zones/` | Logic for villages, crypt, frost lake and the final battle |
 | `src/world/` | Maps, waves, villages, NPCs and dialogue |
-| `src/combat/`, `src/entities/` | Enemies, projectiles, Goudvis, Thraxx |
+| `src/combat/`, `src/entities/` | Enemies, projectiles, Goudvis, Thraxx, Vorgrim |
 | `src/magic/spells.ts` | Spell list: names, costs, icons |
 | `src/ui/RingMenu.ts` | The ring menu |
 | `src/state/` | Story flags and save slots |
@@ -66,6 +81,7 @@ In the magic ring: arrows or A/D turn it, Space, Enter or E casts the spell at t
 | `src/assets/enemies/` | PNG enemy animations and projectiles (made by `tools/draw_enemies.py`) |
 | `src/assets/lair/` | PNG parts of Thraxx, webs and cave props (made by `tools/draw_lair.py`) |
 | `src/assets/realms/` | PNG props of the crypt and Frost Lake (made by `tools/draw_realms.py`) |
+| `src/assets/finale/` | PNG parts of Vorgrim, the summit and its skies (made by `tools/draw_finale.py`) |
 | `src/world/cave.ts`, `src/world/crypt.ts` | Paint the Spider Lair and the crypt |
 | `src/combat/enemyAnimation.ts` | Chooses when an enemy walks, winds up, attacks or flinches |
 | `src/world/outdoors.ts` | Paints grass, paths, shores and ice for everything outdoors, and plants the trees |
@@ -74,7 +90,7 @@ In the magic ring: arrows or A/D turn it, Space, Enter or E casts the spell at t
 To jump straight to a later area, run `npm run dev` and enter this in the browser console on the title screen. Nothing is saved in that mode.
 
 ```js
-__game.scene.getScene('MenuScene').startAdventure('frost_lake') // or boss_arena, shadow_crypt
+__game.scene.getScene('MenuScene').startAdventure('frost_lake') // or boss_arena, shadow_crypt, sun_summit
 ```
 
 ## Credits

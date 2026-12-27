@@ -11,6 +11,7 @@ export type ZoneId =
   | 'boss_arena'
   | 'shadow_crypt'
   | 'frost_lake'
+  | 'sun_summit'
   | 'village_home'
   | 'village_moss'
   | 'village_snow'
@@ -28,6 +29,7 @@ export interface BossHudInfo {
   hp: number;
   maxHp: number;
   chestOpen: boolean;
+  status?: string;
   defeated: boolean;
 }
 

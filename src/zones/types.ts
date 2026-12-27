@@ -1,5 +1,6 @@
 import type Phaser from 'phaser';
 import type { CombatTarget, DogCompanion } from '../entities/DogCompanion';
+import type { BossHitResult } from '../entities/SpiderBoss';
 import type { Direction, IngredientType, ZoneId } from '../types';
 
 export type EnemyKind =
@@ -60,6 +61,21 @@ export interface EnemyEntity extends CombatTarget {
 
 export type HitSource = 'weapon' | 'fire' | 'dog';
 
+/** A boss as the hero's blows, Goudvis and the boss bar see it. */
+export interface BossTarget {
+  readonly name: string;
+  readonly hp: number;
+  readonly maxHp: number;
+  /** Open to attack: Goudvis joins in at (heartX, heartY + 34). */
+  readonly chestOpen: boolean;
+  readonly defeated: boolean;
+  readonly heartX: number;
+  readonly heartY: number;
+  /** Text at the end of the boss bar. */
+  readonly status?: string;
+  tryHit(hitX: number, hitY: number, radius: number, damage: number, chargeTier: number): BossHitResult;
+}
+
 /** What a zone controller may ask of the GameScene. */
 export interface ZoneHost {
   readonly scene: Phaser.Scene;
@@ -96,6 +112,10 @@ export interface ZoneHost {
   /** A conversation ended (flags or items may have changed): autosave. */
   storyAdvanced(): void;
   healParty(): void;
+  /** Give both some health back. */
+  heal(amount: number): void;
+  /** Hand the controls to the hero or to Goudvis. */
+  setActive(who: 'hero' | 'dog'): void;
   addIngredients(delta: Partial<Record<IngredientType, number>>): void;
 }
 
@@ -124,6 +144,18 @@ export interface ZoneController {
   /** While true the player can't move or attack (dialogue); [E]/[Space] call advanceDialogue. */
   isInputLocked?(): boolean;
   advanceDialogue?(): void;
+  /** A boss fight run by the zone itself. */
+  readonly boss?: BossTarget;
+  /** May [Tab] switch characters right now? (default: yes) */
+  canSwitch?(): boolean;
+  /** The hero can neither walk nor follow Goudvis. */
+  readonly heroFrozen?: boolean;
+  /** World pixels the camera looks further north. */
+  readonly cameraLift?: number;
+  /** Whole number; lower shows more of the world (default: WORLD_ZOOM). */
+  readonly cameraZoom?: number;
+  /** World pixels the camera may look past the map, sideways and north. */
+  readonly cameraMargin?: { x: number; y: number };
   /** Camera background colour (e.g. black void around small interiors). */
   readonly cameraBackground?: string;
   /** Called when the last wave of the level is beaten. */

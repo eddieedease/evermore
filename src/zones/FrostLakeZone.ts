@@ -15,6 +15,7 @@ import {
 import { hash } from '../world/groundPaint';
 import { addBlocker, outdoorMaterials, paintGround, paintThinIce, registerTrees } from '../world/outdoors';
 import { retroAudio } from '../audio/retroAudio';
+import { resetSummit } from './SunSummitZone';
 import type { EnemyEntity, ZoneController, ZoneHost } from './types';
 
 interface ThinIceTile {
@@ -74,6 +75,8 @@ export class FrostLakeZone implements ZoneController {
   private flakes: Array<{ sprite: Phaser.GameObjects.Image; rx: number; ry: number; vx: number; vy: number }> = [];
   private gateOpen = false;
   private won = false;
+  private lines: Array<[string, string]> = [];
+  private afterLines: (() => void) | null = null;
   private lastSafe = { x: 0, y: 0 };
   private chillTimer = 0;
   private chillVisual = false;
@@ -340,11 +343,75 @@ export class FrostLakeZone implements ZoneController {
         const light = this.host.scene.add.image(this.altarX, this.altarY + 40, 'fx-sunbeam');
         light.setOrigin(0.5, 1).setDepth(this.altarY + 1).setAlpha(0).setTint(0xffb638);
         this.host.scene.tweens.add({ targets: light, alpha: 1, duration: 1200 });
-        this.host.winGame(
-          'THE SUN RETURNS! You place the five Sun Shards upon the Sun Altar and Frost Lake thaws in golden warmth. You and Goudvis have saved EVERMORE! Press [R] to return to the title screen.',
-        );
+        this.stolenSun();
       }
     }
+  }
+
+  public isInputLocked(): boolean {
+    return this.won;
+  }
+
+  public advanceDialogue(): void {
+    const next = this.lines.shift();
+    if (next) {
+      this.host.say(next[0], next[1]);
+      return;
+    }
+    const then = this.afterLines;
+    this.afterLines = null;
+    then?.();
+  }
+
+  private talk(lines: Array<[string, string]>, then: () => void): void {
+    this.lines = lines;
+    this.afterLines = () => {
+      this.host.hideDialogue();
+      then();
+    };
+    this.advanceDialogue();
+  }
+
+  /** The Sunstone is whole for one heartbeat... */
+  private stolenSun(): void {
+    const { scene } = this.host;
+    resetSummit();
+    const stone = scene.add.sprite(this.altarX, this.altarY - 6, 'prop-sunstone', 0).setDepth(8100).setScale(0.2);
+    stone.anims.play('sunstone-turn');
+    retroAudio.portalOpen();
+    scene.tweens.add({ targets: stone, scale: 1, y: stone.y - 4, duration: 900, ease: 'Back.easeOut' });
+    this.talk([['', 'You lay the five Sun Shards in the altar. They melt together, and for one heartbeat the Sunstone is whole again.']], () => {
+      retroAudio.stopMusic();
+      retroAudio.vorgrimRoar();
+      scene.cameras.main.shake(1300, 0.003);
+      const { centerX, centerY, width, height } = scene.cameras.main.worldView;
+      const night = scene.add.rectangle(centerX, centerY, width + 60, height + 60, 0x090720).setDepth(8000).setAlpha(0);
+      scene.tweens.add({ targets: night, alpha: 0.72, duration: 1100 });
+      const hand = scene.add.image(this.altarX, this.altarY - 220, 'vorgrim-hand', 0).setDepth(8200);
+      scene.tweens.add({
+        targets: hand,
+        y: this.altarY - 14,
+        delay: 900,
+        duration: 420,
+        ease: 'Cubic.easeIn',
+        onComplete: () => {
+          hand.setFrame(1);
+          retroAudio.bossSlam();
+          scene.cameras.main.shake(260, 0.005);
+          scene.tweens.add({ targets: [hand, stone], y: '-=230', delay: 500, duration: 900, ease: 'Cubic.easeIn' });
+          scene.time.delayedCall(1500, () =>
+            this.talk(
+              [
+                ['???', 'At last. A hundred winters I have waited for someone to put it back together for me.'],
+                ['???', 'I am Vorgrim. I ate the last summer. Tonight, I eat the sun.'],
+                ['', 'The sky goes black. Beyond the altar, a stair of ice climbs up into the stars. Goudvis is already on the first step, looking back at you.'],
+              ],
+              () => this.host.goTo('sun_summit'),
+            ),
+          );
+        },
+      });
+    });
   }
 
   private updateThinIce(dt: number): void {

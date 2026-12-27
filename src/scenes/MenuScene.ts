@@ -338,4 +338,17 @@ const ZONE_PRESETS: Partial<Record<ZoneId, CarryState>> = {
     weaponXpToNext: 999,
     inventory: { ash: 2, wax: 2, root: 2, water: 2 },
   },
+  sun_summit: {
+    heroHp: 175,
+    heroMaxHp: 175,
+    dogHp: 110,
+    dogMaxHp: 110,
+    level: 6,
+    xp: 0,
+    xpToNext: 320,
+    weaponLevel: 3,
+    weaponXp: 0,
+    weaponXpToNext: 999,
+    inventory: { ash: 3, wax: 3, root: 3, water: 3 },
+  },
 };

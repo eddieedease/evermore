@@ -1,6 +1,6 @@
 import type { IngredientType, ZoneId } from '../types';
 import type { ZoneHost } from '../zones/types';
-import { progress } from '../state/progress';
+import { COMPLETED_FLAG, progress } from '../state/progress';
 import { GridBuilder } from './gridBuilder';
 
 /**
@@ -9,7 +9,7 @@ import { GridBuilder } from './gridBuilder';
  *
  *  Cloverstead  → Prehistoria Valley → (ruin stairs) → Spider Lair (approach + Thraxx)
  *  → Mossvale   → (chapel stairs)    → Twilight Crypt
- *  → Frosthollow → Frost Lake        → Sun Altar (ending)
+ *  → Frosthollow → Frost Lake        → Sun Altar → Sunless Summit (ending)
  *
  * Layout legend: '.' ground · ',' path · 'T' tree/pine (solid) · '~' pond (solid)
  *                'i' frozen pond (walkable) · 'f' flowers · 'b' bush (solid)
@@ -102,14 +102,26 @@ const say = (...lines: string[]): DialogueResult => ({ lines });
 // 1. CLOVERSTEAD — home village
 // =====================================================================
 
+const sunIsBack = (): boolean => progress.has(COMPLETED_FLAG);
+
 const brem: NpcDef = {
   id: 'brem',
   name: 'Gran Brem',
   look: 'brem',
   col: 8,
   row: 4,
-  hasNews: () => !progress.has('brem_quest'),
+  hasNews: () => !progress.has('brem_quest') || (sunIsBack() && !progress.has('brem_thanks')),
   talk: () => {
+    if (sunIsBack()) {
+      return {
+        lines: [
+          'I felt the sun on my face before I had even opened the door. I knew it was the two of you.',
+          'And Goudvis... come here, you. There is a whole fish waiting by the hearth. The golden kind.',
+          'The road is still out there, child. It will always be there, for you and for her.',
+        ],
+        onEnd: () => progress.set('brem_thanks'),
+      };
+    }
     if (!progress.has('brem_quest')) {
       return {
         lines: [
@@ -137,6 +149,7 @@ const joris: NpcDef = {
   row: 5,
   hasNews: () => progress.has('brem_quest') && !progress.has('got_club'),
   talk: (host) => {
+    if (sunIsBack()) return say('Dented, sun-scorched, and still in one piece. That is my finest work, alright! The club too.');
     if (!progress.has('brem_quest')) {
       return say('Hm? I\'m busy right now. Go see Gran Brem first — she was looking for you.');
     }
@@ -179,6 +192,7 @@ const lies: NpcDef = {
         },
       };
     }
+    if (sunIsBack()) return say('Look at my garden, everything is blooming at once! Goudvis has already picked her spot between the catnip.');
     return say('My garden hasn\'t bloomed in weeks... Please bring back the sun.');
   },
 };
@@ -190,7 +204,7 @@ const pim: NpcDef = {
   col: 20,
   row: 19,
   talk: () =>
-    say(
+    sunIsBack() ? say('Goudvis found a golden SUN! So that\'s why she has a goldfish name!', 'Best. Cat. Ever.') : say(
       'Goudvis is a cat! Why is she named Goudvis — like a goldfish?',
       '...Weird name. Still a really good cat, though.',
     ),
@@ -202,7 +216,7 @@ const bas: NpcDef = {
   look: 'bas',
   col: 25,
   row: 14,
-  talk: () => say('The pond froze over this morning. In the middle of summer! I\'ve never seen anything like it.'),
+  talk: () => sunIsBack() ? say('The pond has thawed and the fish are biting. The first one is for Goudvis. It always will be.') : say('The pond froze over this morning. In the middle of summer! I\'ve never seen anything like it.'),
 };
 
 const CLOVERSTEAD: VillageDef = {
@@ -346,7 +360,7 @@ const CLOVERSTEAD: VillageDef = {
   ],
   intro: 'CLOVERSTEAD — Your home village. The sun feels strangely cold today... Gran Brem was asking for you. Press [E] to talk.',
   objective: () =>
-    !progress.has('brem_quest')
+    sunIsBack() ? 'Enjoy the sunshine' : !progress.has('brem_quest')
       ? 'Visit Gran Brem (red roof)'
       : !progress.has('got_club')
         ? 'Get club from Joris (blue)'
@@ -377,6 +391,7 @@ const ida: NpcDef = {
       };
     }
     if (!progress.has('got_lantern')) return say('Sexton Ward is inside the chapel. Step right in.');
+    if (sunIsBack()) return say('The whole village danced until noon! We are naming the spring feast after your cat, you know.');
     return say('May the firelight watch over you, traveler.');
   },
 };
@@ -561,7 +576,7 @@ const MOSSVALE: VillageDef = {
   ],
   intro: 'MOSSVALE — Emerging from the Spider Lair, you reach a quiet village newly freed from Thraxx\'s webs.',
   objective: () =>
-    !progress.has('ida_quest')
+    sunIsBack() ? 'Enjoy the sunshine' : !progress.has('ida_quest')
       ? 'Talk to Mayor Ida'
       : !progress.has('got_lantern')
         ? 'Get lantern (Chapel)'
@@ -590,6 +605,7 @@ const olaf: NpcDef = {
         onEnd: () => progress.set('olaf_tip'),
       };
     }
+    if (sunIsBack()) return say('Hear that dripping? Forty years on this lake, and I never heard a finer sound. Give that cat a herring from me.');
     return say('The ice is thicker this year than ever before. And twice as bitter.');
   },
 };
@@ -614,6 +630,7 @@ const vera: NpcDef = {
         onEnd: () => progress.set('vera_told'),
       };
     }
+    if (sunIsBack()) return say('"She who finds the lost gold." The star map was never wrong. Look up tonight, child. The Cat will be right there, every night.');
     return say('The shards are calling to you. I can hear them singing in the frost.');
   },
 };
@@ -624,7 +641,7 @@ const fien: NpcDef = {
   look: 'sled',
   col: 12,
   row: 17,
-  talk: () => say('I want to go sledding, but the hill is too slippery — even for a sled!'),
+  talk: () => sunIsBack() ? say('The snow went all soft! That is perfect for snow cats. I made one with a golden fish, look!') : say('I want to go sledding, but the hill is too slippery — even for a sled!'),
 };
 
 const FROSTHOLLOW: VillageDef = {
@@ -747,7 +764,7 @@ const FROSTHOLLOW: VillageDef = {
     { col: 28, row: 7, ingredient: 'root' },
   ],
   intro: 'FROSTHOLLOW — Emerging from the crypt stairs into biting snow. The final village before Frost Lake.',
-  objective: () => (!progress.has('vera_told') ? 'Visit Seer Vera (blue)' : 'Head north to Frost Lake'),
+  objective: () => sunIsBack() ? 'Enjoy the sunshine' : (!progress.has('vera_told') ? 'Visit Seer Vera (blue)' : 'Head north to Frost Lake'),
 };
 
 export const VILLAGES: Record<VillageId, VillageDef> = {

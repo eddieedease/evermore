@@ -11,7 +11,7 @@ import {
   type VillageDef,
   type VillageId,
 } from '../world/villageData';
-import { progress } from '../state/progress';
+import { COMPLETED_FLAG, progress } from '../state/progress';
 import { retroAudio } from '../audio/retroAudio';
 import { pixelText } from '../ui/fonts';
 import { npcFrame } from '../assets/peopleSheets';
@@ -276,7 +276,7 @@ export class TownZone implements ZoneController {
       const firstVisit = !progress.has(`visited_${this.village.id}`);
       progress.set(`visited_${this.village.id}`);
       this.host.banner(this.village.name, firstVisit ? 'A safe haven' : '');
-      if (firstVisit) this.host.message(this.village.intro, 6000);
+      if (firstVisit) this.host.message(progress.has(COMPLETED_FLAG) ? 'The sun is warm on the rooftops. Someone waves at you, and at Goudvis.' : this.village.intro, 6000);
     }
   }
 

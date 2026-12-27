@@ -8,6 +8,9 @@ import type { CarryState } from '../scenes/GameScene';
 import type { ZoneId } from '../types';
 import type { SaveSlot } from './saveGame';
 
+/** Story flag: the sun has been restored on this slot. */
+export const COMPLETED_FLAG = 'game_completed';
+
 class Progress {
   private flags = new Set<string>();
   /** Last known stats (level, XP, Botknots, HP, ingredients). */

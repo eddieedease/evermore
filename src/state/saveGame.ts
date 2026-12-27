@@ -6,6 +6,7 @@
  */
 import type { CarryState, SpawnOverride } from '../scenes/GameScene';
 import type { ZoneId } from '../types';
+import { COMPLETED_FLAG } from './progress';
 import { VILLAGES, isVillageId } from '../world/villageData';
 
 export const SAVE_SLOTS = [1, 2, 3] as const;
@@ -26,14 +27,12 @@ export interface SaveData {
   flags: string[];
 }
 
-/** Story flag: the sun has been restored on this slot. */
-export const COMPLETED_FLAG = 'game_completed';
-
 const FIELD_NAMES: Partial<Record<ZoneId, string>> = {
   valley: 'Prehistoria Valley',
   boss_arena: 'Spider Lair',
   shadow_crypt: 'Twilight Crypt',
   frost_lake: 'Frost Lake',
+  sun_summit: 'Sunless Summit',
 };
 
 const STAT_KEYS = [

@@ -372,12 +372,12 @@ export class DogCompanion {
   }
 
   /** Leap at something; without a target x, in the direction Goudvis is facing. */
-  public pounce(targetX?: number): void {
+  public pounce(targetX?: number, ms = 280): void {
     if (targetX !== undefined) this.facing = targetX < this.sprite.x ? 'left' : 'right';
     this.restMs = 0;
     // There is only side-view art for the leap
     if (this.facing !== 'left' && this.facing !== 'right') return;
-    this.pounceMs = 280;
+    this.pounceMs = ms;
     this.sprite.anims.play(`dog-pounce-${this.facing}`);
   }
 

@@ -616,8 +616,9 @@ export class HudScene extends Phaser.Scene {
       const ratio = Phaser.Math.Clamp(state.boss.hp / state.boss.maxHp, 0, 1);
       this.bossHpBar.width = Math.round(BOSS_BAR_W * ratio);
       this.bossHpBar.fillColor = state.boss.chestOpen ? 0xff4070 : 0xb83757;
-      this.bossNameText.setText(`${state.boss.name} (${state.boss.hp}/${state.boss.maxHp})`);
-      this.bossStateBadge.setText(state.boss.chestOpen ? 'RIBCAGE OPEN — STRIKE!' : 'ARMORED');
+      // The bar shows how far he is; a longer status needs the room
+      this.bossNameText.setText(state.boss.status ? state.boss.name : `${state.boss.name} (${state.boss.hp}/${state.boss.maxHp})`);
+      this.bossStateBadge.setText(state.boss.status ?? (state.boss.chestOpen ? 'RIBCAGE OPEN — STRIKE!' : 'ARMORED'));
       this.bossStateBadge.setColor(state.boss.chestOpen ? '#ffe066' : '#a9b5c7');
     }
     this.layoutDialog();

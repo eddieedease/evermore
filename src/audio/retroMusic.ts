@@ -11,6 +11,9 @@ export type MusicTrackId =
   | 'boss'
   | 'crypt'
   | 'frost'
+  | 'finale'
+  | 'goudvis'
+  | 'triumph'
   | 'victory';
 
 interface TrackDef {
@@ -38,7 +41,23 @@ interface TrackDef {
   /** Random low creaks/groans now and then. */
   creaks: boolean;
   volume: number;
+  /** A fixed tune (32 eighth notes, scale degrees) instead of a wandering one. */
+  theme?: Array<number | null>;
+  /** One bar of eighth notes: k kick, s snare, h hat, . rest. */
+  drums?: string;
+  /** Running chord notes under the tune. */
+  arp?: boolean;
 }
+
+const _ = null;
+/** Goudvis' theme: stormy in the finale, a music box in the dark, bright at the end. */
+const GOUDVIS_THEME = [
+  0, _, 4, _, 3, 2, 0, _,
+  2, _, 4, _, 5, _, 4, _,
+  7, _, 6, 4, 5, _, 3, _,
+  4, _, 2, _, 1, _, _, _,
+];
+const THEME_CHORDS = [[0, 2, 4], [5, 0, 2], [3, 5, 0], [4, 6, 1]];
 
 const TRACKS: Record<MusicTrackId, TrackDef> = {
   // Mysterious, slow minor arpeggios over a soft pad
@@ -155,12 +174,77 @@ const TRACKS: Record<MusicTrackId, TrackDef> = {
     creaks: false,
     volume: 0.9,
   },
-  // Calm, hopeful major ending
+  // The Sun Eater: her theme in a storm
+  finale: {
+    bpm: 138,
+    root: 45,
+    scale: [0, 2, 3, 5, 7, 8, 11],
+    chords: THEME_CHORDS,
+    bass: [0, 0, 7, 0, 0, 7, 0, 4],
+    density: 0.5,
+    melodyOctave: 24,
+    melodyWave: 'square',
+    padWave: 'sawtooth',
+    bassWave: 'square',
+    padCutoff: 900,
+    echo: { time: 0.22, feedback: 0.28, wet: 0.2 },
+    drone: true,
+    wind: false,
+    creaks: false,
+    volume: 0.75,
+    theme: GOUDVIS_THEME,
+    drums: 'khshkksh',
+    arp: true,
+  },
+  // Alone in the dark: a music box and a heartbeat
+  goudvis: {
+    bpm: 66,
+    root: 57,
+    scale: [0, 2, 3, 5, 7, 8, 10],
+    chords: THEME_CHORDS,
+    bass: [0, null, null, null, null, null, null, null],
+    density: 0.5,
+    melodyOctave: 24,
+    melodyWave: 'sine',
+    padWave: 'sine',
+    bassWave: 'sine',
+    padCutoff: 700,
+    echo: { time: 0.45, feedback: 0.45, wet: 0.45 },
+    drone: true,
+    wind: true,
+    creaks: false,
+    volume: 1,
+    theme: GOUDVIS_THEME,
+    drums: 'kk......',
+  },
+  // Together: the same tune with the sun on it
+  triumph: {
+    bpm: 148,
+    root: 48,
+    scale: [0, 2, 4, 5, 7, 9, 11],
+    chords: THEME_CHORDS,
+    bass: [0, 0, 4, 0, 7, 0, 4, 0],
+    density: 0.5,
+    melodyOctave: 24,
+    melodyWave: 'square',
+    padWave: 'sawtooth',
+    bassWave: 'triangle',
+    padCutoff: 1300,
+    echo: { time: 0.2, feedback: 0.25, wet: 0.22 },
+    drone: false,
+    wind: false,
+    creaks: false,
+    volume: 0.8,
+    theme: GOUDVIS_THEME,
+    drums: 'khskkhsh',
+    arp: true,
+  },
+  // Calm, hopeful major ending, with Goudvis' theme
   victory: {
     bpm: 72,
     root: 60,
     scale: [0, 2, 4, 5, 7, 9, 11],
-    chords: [[0, 2, 4], [3, 5, 0], [5, 0, 2], [4, 6, 1]],
+    chords: THEME_CHORDS,
     bass: [0, null, null, null, 4, null, null, null],
     density: 0.4,
     melodyOctave: 12,
@@ -173,6 +257,7 @@ const TRACKS: Record<MusicTrackId, TrackDef> = {
     wind: false,
     creaks: false,
     volume: 0.85,
+    theme: GOUDVIS_THEME,
   },
 };
 
@@ -324,6 +409,7 @@ export class MusicPlayer {
 
   /** A melody phrase as a random walk over the scale, so it sounds intentional. */
   private makePhrase(t: ActiveTrack): Array<number | null> {
+    if (t.def.theme) return t.def.theme;
     const len = STEPS_PER_BAR * PHRASE_BARS;
     const out: Array<number | null> = [];
     let degree = Math.floor(t.rng() * 5);
@@ -398,6 +484,17 @@ export class MusicPlayer {
       this.voice(t, midiToHz(midi), time, stepDur * 1.8, def.melodyWave, vol, 0.01, 0.6, true);
     }
 
+    if (def.arp) {
+      const chord = def.chords[bar % def.chords.length];
+      for (const half of [0, 1]) {
+        const midi = this.degreeToMidi(t, chord[(inBar * 2 + half) % chord.length], 12);
+        this.voice(t, midiToHz(midi), time + (half * stepDur) / 2, stepDur * 0.4, 'triangle', 0.014, 0.005, 0.08, true);
+      }
+    }
+
+    const drum = def.drums?.[inBar];
+    if (drum && drum !== '.') this.drum(t, drum, time);
+
     if (def.creaks && inBar === 3 && t.rng() < 0.22) {
       // Distant groaning stone: slow detuned glide down
       const f = 70 + t.rng() * 40;
@@ -430,6 +527,48 @@ export class MusicPlayer {
     if (toEcho) g.connect(t.echoIn);
     osc.start(time);
     osc.stop(time + dur + release + 0.05);
+  }
+
+  private drum(t: ActiveTrack, kind: string, time: number): void {
+    const ctx = this.ctx!;
+    const g = ctx.createGain();
+    g.connect(t.bus);
+    if (kind === 'k') {
+      const osc = ctx.createOscillator();
+      osc.frequency.setValueAtTime(130, time);
+      osc.frequency.exponentialRampToValueAtTime(42, time + 0.12);
+      g.gain.setValueAtTime(0.16, time);
+      g.gain.exponentialRampToValueAtTime(0.001, time + 0.2);
+      osc.connect(g);
+      osc.start(time);
+      osc.stop(time + 0.22);
+      return;
+    }
+    const length = kind === 's' ? 0.16 : 0.045;
+    const src = ctx.createBufferSource();
+    src.buffer = this.noise();
+    const filter = ctx.createBiquadFilter();
+    filter.type = kind === 's' ? 'bandpass' : 'highpass';
+    filter.frequency.value = kind === 's' ? 1900 : 7000;
+    g.gain.setValueAtTime(kind === 's' ? 0.09 : 0.025, time);
+    g.gain.exponentialRampToValueAtTime(0.001, time + length);
+    src.connect(filter);
+    filter.connect(g);
+    src.start(time, Math.random() * 2);
+    src.stop(time + length + 0.02);
+  }
+
+  /** Three seconds of white noise, shared by the wind and the drums. */
+  private noise(): AudioBuffer {
+    const ctx = this.ctx!;
+    if (!this.noiseBuffer) {
+      const len = ctx.sampleRate * 3;
+      const buf = ctx.createBuffer(1, len, ctx.sampleRate);
+      const data = buf.getChannelData(0);
+      for (let i = 0; i < len; i++) data[i] = Math.random() * 2 - 1;
+      this.noiseBuffer = buf;
+    }
+    return this.noiseBuffer;
   }
 
   private pad(t: ActiveTrack, freq: number, time: number, dur: number): void {
@@ -481,15 +620,8 @@ export class MusicPlayer {
 
   private startWind(t: ActiveTrack): AudioBufferSourceNode {
     const ctx = this.ctx!;
-    if (!this.noiseBuffer) {
-      const len = ctx.sampleRate * 3;
-      const buf = ctx.createBuffer(1, len, ctx.sampleRate);
-      const data = buf.getChannelData(0);
-      for (let i = 0; i < len; i++) data[i] = Math.random() * 2 - 1;
-      this.noiseBuffer = buf;
-    }
     const src = ctx.createBufferSource();
-    src.buffer = this.noiseBuffer;
+    src.buffer = this.noise();
     src.loop = true;
     const bp = ctx.createBiquadFilter();
     bp.type = 'bandpass';
