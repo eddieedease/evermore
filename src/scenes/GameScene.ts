@@ -11,7 +11,7 @@ import {
   SNIFF_SPOTS,
   type SignDef,
 } from '../world/mapData';
-import { buildOutdoors, paintGround } from '../world/outdoors';
+import { buildOutdoors, fadeTrees, paintGround } from '../world/outdoors';
 import {
   ARENA_COLS,
   ARENA_ROWS,
@@ -47,6 +47,7 @@ import { progress } from '../state/progress';
 import { STORY_START_ZONE } from '../state/progress';
 import { COMPLETED_FLAG, readSave, writeSave } from '../state/saveGame';
 import { HERO_STAND, HERO_WINDUP } from '../assets/peopleSheets';
+import { animateEnemy, collapseEnemy, enemyTexture } from '../combat/enemyAnimation';
 import { SPELLS, canAfford, payCost, type SpellId } from '../magic/spells';
 import type { RingOpenPayload } from '../ui/RingMenu';
 import { ENEMY_CATALOG } from '../combat/enemyCatalog';
@@ -129,7 +130,6 @@ export class GameScene extends Phaser.Scene {
   private heroFollowStrikes = 0;
   private solids!: Phaser.Physics.Arcade.StaticGroup;
   private chargeAura!: Phaser.GameObjects.Arc;
-  private weaponSprite!: Phaser.GameObjects.Image;
 
   private heroFacing: Direction = 'down';
   private heroHp = 100;
@@ -561,11 +561,6 @@ export class GameScene extends Phaser.Scene {
     this.chargeAura.setStrokeStyle(1.5, 0xfff5a8, 0.9);
     this.chargeAura.setVisible(false);
 
-    // Visible Bone Crusher club flashed during attacks & charging
-    this.weaponSprite = this.add.image(hx + 8, hy, 'weapon-club');
-    this.weaponSprite.setVisible(false);
-    this.weaponSprite.setScale(0.95);
-
     const dx = dogPos.col * TILE_SIZE + TILE_SIZE / 2;
     const dy = dogPos.row * TILE_SIZE + TILE_SIZE / 2;
     this.dog = new DogCompanion(this, dx, dy);
@@ -582,19 +577,14 @@ export class GameScene extends Phaser.Scene {
   ): EnemyEntity {
     const stats = ENEMY_STATS[kind];
 
-    const sprite = this.physics.add.sprite(x, y, stats.tex, 0);
+    const sprite = this.physics.add.sprite(x, y, enemyTexture(kind), 0);
     sprite.setCollideWorldBounds(true);
-    sprite.anims.play(stats.anim);
-    if (stats.scale) sprite.setScale(stats.scale);
-    if (stats.tint !== undefined) sprite.setTint(stats.tint);
+    sprite.anims.play(`${kind}-move`);
 
     const body = sprite.body as Phaser.Physics.Arcade.Body;
-    body.setSize(10, 8);
-    if (kind === 'slime' || kind === 'beetle' || kind === 'spiderling' || kind === 'bigslime' || kind === 'scarab' || kind === 'webspitter') {
-      body.setOffset(3, 4);
-    } else {
-      body.setOffset((sprite.width - 10) / 2, Math.max(0, sprite.height - 12));
-    }
+    const girth = stats.girth ?? 10;
+    body.setSize(girth, 8);
+    body.setOffset((sprite.width - girth) / 2, sprite.height / 2);
     if (stats.rooted) body.setImmovable(true);
 
     const hp = Math.round(stats.hp * scaling.hpMult);
@@ -918,6 +908,7 @@ export class GameScene extends Phaser.Scene {
 
     // Depth sort hero & overlays
     this.hero.setDepth(this.hero.y);
+    fadeTrees(this, [this.hero, this.dog.sprite, ...this.enemies.filter((e) => e.alive).map((e) => e.sprite)], dt);
     this.chargeAura.setPosition(this.hero.x, this.hero.y + 5);
     this.chargeAura.setDepth(this.hero.y - 1);
 
@@ -993,13 +984,6 @@ export class GameScene extends Phaser.Scene {
         const pulse = 1 + Math.sin(this.chargeHoldMs * 0.025) * 0.16;
         this.chargeAura.setScale(pulse + this.chargeLevel * 0.14);
 
-        // Hold Bone Club raised visibly
-        this.weaponSprite.setVisible(true);
-        this.weaponSprite.setPosition(this.hero.x + 9, this.hero.y - 15);
-        this.weaponSprite.setAngle(-35 - this.chargeLevel * 10);
-        this.weaponSprite.setDepth(this.hero.y + 4);
-        this.weaponSprite.setTint(this.chargeLevel >= 2 ? col : 0xffffff);
-
         // Swirling charge sparks
         this.chargeParticleTimer += dt;
         if (this.chargeParticleTimer >= Math.max(90, 200 - this.chargeLevel * 35)) {
@@ -1040,8 +1024,6 @@ export class GameScene extends Phaser.Scene {
     this.chargeHoldMs = 0;
     this.chargeLevel = 0;
     this.chargeAura.setVisible(false);
-    this.weaponSprite.setVisible(false);
-    this.weaponSprite.clearTint();
   }
 
   private getInputVector(): { x: number; y: number } {
@@ -1171,12 +1153,10 @@ export class GameScene extends Phaser.Scene {
 
   private updateHeroAnim(vx: number, vy: number): void {
     if (this.heroSwingMs > 0) return;
+    const charging = this.isCharging && this.chargeHoldMs >= 160;
     if (Math.abs(vx) < 2 && Math.abs(vy) < 2) {
       this.hero.anims.stop();
-      const charging = this.isCharging && this.chargeHoldMs >= 160;
       this.hero.setFrame((charging ? HERO_WINDUP : HERO_STAND)[this.heroFacing]);
-      // That pose already holds the club
-      if (charging) this.weaponSprite.setVisible(false);
       return;
     }
 
@@ -1185,7 +1165,7 @@ export class GameScene extends Phaser.Scene {
     } else {
       this.heroFacing = vy < 0 ? 'up' : 'down';
     }
-    this.hero.anims.play(`hero-walk-${this.heroFacing}`, true);
+    this.hero.anims.play(`hero-${charging ? 'carry' : 'walk'}-${this.heroFacing}`, true);
   }
 
   private toggleActiveCharacter(): void {
@@ -1737,11 +1717,9 @@ export class GameScene extends Phaser.Scene {
     );
     const force = (heavy ? 140 : 85) * kbScale;
     enemy.sprite.setVelocity(Math.cos(angle) * force, Math.sin(angle) * force);
-    enemy.sprite.setTint(0xffffff);
-    this.time.delayedCall(100, () => {
-      if (!enemy.alive) return;
-      if (spec.tint !== undefined) enemy.sprite.setTint(spec.tint);
-      else enemy.sprite.clearTint();
+    enemy.sprite.setTint(0xffffff).setTintMode(Phaser.TintModes.FILL);
+    this.time.delayedCall(70, () => {
+      if (enemy.alive) enemy.sprite.clearTint();
     });
 
     if (heavy) {
@@ -1750,7 +1728,7 @@ export class GameScene extends Phaser.Scene {
 
     this.spawnFloatingText(
       enemy.sprite.x,
-      enemy.sprite.y - 10,
+      enemy.sprite.y - spec.tall,
       `${amount}`,
       heavy ? '#ffe36e' : '#ffffff',
     );
@@ -1768,6 +1746,7 @@ export class GameScene extends Phaser.Scene {
     body.enable = false;
 
     retroAudio.enemyDefeat();
+    collapseEnemy(this, enemy);
 
     for (let i = 0; i < 6; i++) {
       const sp = this.add.image(enemy.sprite.x, enemy.sprite.y, 'fx-sparkle');
@@ -2242,6 +2221,7 @@ export class GameScene extends Phaser.Scene {
       if (!enemy.alive) continue;
 
       enemy.sprite.setDepth(enemy.sprite.y);
+      animateEnemy(enemy, ENEMY_STATS[enemy.kind], focusTarget, dt);
 
       if (enemy.knockbackTimer > 0) {
         enemy.knockbackTimer = Math.max(0, enemy.knockbackTimer - dt);

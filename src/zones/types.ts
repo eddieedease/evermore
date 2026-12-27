@@ -50,6 +50,8 @@ export interface EnemyEntity extends CombatTarget {
   immuneTextCd?: number;
   /** Free-use timer for zone AI (e.g. ranged attack cooldown). */
   attackTimer?: number;
+  /** Time left in the attack pose after firing something. */
+  attackPoseMs?: number;
   /** Behaviour archetype state (set for wave enemies with a special pattern). */
   ai?: EnemyAiState;
   /** Spawned by the wave director (counts towards clearing the wave). */

@@ -9,6 +9,21 @@ def grid(text):
     return rows
 
 
+def ramp(name, base, colors):
+    """Five tones: shadows drift towards blue, highlights towards yellow."""
+    r, g, b = (int(base[i:i + 2], 16) / 255 for i in (1, 3, 5))
+    keys = []
+    for i, (mul, tint, t) in enumerate([
+        (.42, (.10, .08, .25), .30), (.66, (.20, .15, .35), .16), (.92, (0, 0, 0), 0),
+        (1.14, (1, .95, .75), .06), (1.3, (1, .97, .82), .24),
+    ]):
+        c = [min(1, v * mul) * (1 - t) + k * t for v, k in zip((r, g, b), tint)]
+        key = f'{name}{i}'
+        colors[key] = '#' + ''.join(f'{round(v * 255):02x}' for v in c)
+        keys.append(key)
+    return keys
+
+
 class Frame:
     """One size x size sprite frame; pixels are keys into colors, 'o' is the outline."""
 

@@ -153,24 +153,6 @@ function generateCryptArt(scene: Phaser.Scene): void {
     px(ctx, ox + 8 - lean, 2, 1, 1, '#fff9db');
   });
 
-  // Shadow wraith (16x18, 2 hover frames)
-  sheetTex(scene, 'enemy-wraith', 16, 18, 2, (ctx, ox, f) => {
-    const bob = f;
-    ellipse(ctx, ox + 8, 6 + bob, 5, 5, '#2b2340');
-    ellipse(ctx, ox + 8, 6 + bob, 4, 4, '#4a3b6e');
-    px(ctx, ox + 3, 7 + bob, 10, 6, '#3a2f58');
-    // tattered tail
-    const tail = f === 0 ? [3, 6, 9, 12] : [4, 7, 10, 12];
-    for (const tx of tail) {
-      px(ctx, ox + tx, 13 + bob, 2, 2 + ((tx + f) % 2), '#2b2340');
-    }
-    px(ctx, ox + 4, 7 + bob, 8, 1, '#5b4b86');
-    // glowing eyes
-    px(ctx, ox + 5, 5 + bob, 2, 2, '#9effe8');
-    px(ctx, ox + 9, 5 + bob, 2, 2, '#9effe8');
-    px(ctx, ox + 5, 5 + bob, 1, 1, '#ffffff');
-    px(ctx, ox + 9, 5 + bob, 1, 1, '#ffffff');
-  });
 }
 
 function generateFrostArt(scene: Phaser.Scene): void {
@@ -277,38 +259,6 @@ function generateFrostArt(scene: Phaser.Scene): void {
     px(ctx, ox + 11, 14, 2, 3, '#ffd23c');
   });
 
-  // Frost wisp (14x14, 2 frames)
-  sheetTex(scene, 'enemy-wisp', 14, 14, 2, (ctx, ox, f) => {
-    const r = f === 0 ? 5 : 4;
-    ellipse(ctx, ox + 7, 7, r + 1, r + 1, '#2b5d86');
-    ellipse(ctx, ox + 7, 7, r, r, '#6fc3ee');
-    ellipse(ctx, ox + 7, 6, r - 2, r - 2, '#d9f6ff');
-    px(ctx, ox + 5, 6, 1, 2, '#123049');
-    px(ctx, ox + 8, 6, 1, 2, '#123049');
-    // orbiting snowflakes
-    const flakes = f === 0 ? [[1, 1], [12, 11]] : [[12, 1], [1, 11]];
-    for (const [fx, fy] of flakes) px(ctx, ox + fx, fy, 1, 1, '#ffffff');
-  });
-
-  // Icicle projectile (10x4)
-  canvasTex(scene, 'fx-icicle', 10, 4, (ctx) => {
-    px(ctx, 0, 1, 3, 2, '#5aa3cc');
-    px(ctx, 3, 1, 5, 2, '#a9e4ff');
-    px(ctx, 8, 1, 2, 2, '#ffffff');
-    px(ctx, 3, 0, 4, 1, '#d6f4ff');
-    px(ctx, 3, 3, 4, 1, '#7cc8ec');
-  });
-
-  // Snow-slime reuses the slime silhouette but needs its own palette (16x16, 2 frames)
-  sheetTex(scene, 'enemy-snowslime', 16, 16, 2, (ctx, ox, f) => {
-    const squash = f === 1 ? 1 : 0;
-    ellipse(ctx, ox + 8, 9 + squash, 6 + squash, 5 - squash, '#2c4a66');
-    ellipse(ctx, ox + 8, 9 + squash, 5 + squash, 4 - squash, '#bfe4f7');
-    ellipse(ctx, ox + 7, 8 + squash, 3, 2, '#f2fbff');
-    px(ctx, ox + 5, 9 + squash, 2, 2, '#1b2d40');
-    px(ctx, ox + 10, 9 + squash, 2, 2, '#1b2d40');
-    px(ctx, ox + 3, 14, 10, 1, 'rgba(0,0,0,0.25)');
-  });
 }
 
 export function createZoneAnimations(scene: Phaser.Scene): void {
@@ -317,24 +267,6 @@ export function createZoneAnimations(scene: Phaser.Scene): void {
     key: 'brazier-burn',
     frames: a.generateFrameNumbers('prop-brazier', { start: 1, end: 2 }),
     frameRate: 7,
-    repeat: -1,
-  });
-  a.create({
-    key: 'wraith-float',
-    frames: a.generateFrameNumbers('enemy-wraith', { start: 0, end: 1 }),
-    frameRate: 3,
-    repeat: -1,
-  });
-  a.create({
-    key: 'wisp-pulse',
-    frames: a.generateFrameNumbers('enemy-wisp', { start: 0, end: 1 }),
-    frameRate: 5,
-    repeat: -1,
-  });
-  a.create({
-    key: 'snowslime-idle',
-    frames: a.generateFrameNumbers('enemy-snowslime', { start: 0, end: 1 }),
-    frameRate: 4,
     repeat: -1,
   });
   a.create({

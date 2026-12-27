@@ -1,6 +1,7 @@
 import Phaser from 'phaser';
 import type { Direction } from '../types';
 import heroUrl from './sprites/hero.png';
+import clubUrl from './sprites/club.png';
 import villagersUrl from './sprites/villagers.png';
 
 /** Hero and villager sheets, drawn by tools/draw_people.py: 48x48 frames. */
@@ -17,6 +18,7 @@ export const NPC_LOOKS = ['brem', 'joris', 'lies', 'pim', 'bas', 'ida', 'ward', 
 
 export function preloadPeople(scene: Phaser.Scene): void {
   scene.load.spritesheet('hero', heroUrl, FRAME);
+  scene.load.image('weapon-club', clubUrl);
   scene.load.spritesheet('villagers', villagersUrl, FRAME);
 }
 
@@ -26,7 +28,7 @@ export function npcFrame(look: string): number {
 }
 
 export function createPeopleAnimations(scene: Phaser.Scene): void {
-  for (const key of ['hero', 'villagers']) {
+  for (const key of ['hero', 'villagers', 'weapon-club']) {
     scene.textures.get(key).setFilter(Phaser.Textures.FilterMode.NEAREST);
   }
   scene.textures.get('hero').add(HERO_PORTRAIT, 0, 15, 4 * 48 + 1, 17, 17);
@@ -37,6 +39,8 @@ export function createPeopleAnimations(scene: Phaser.Scene): void {
   (['down', 'up', 'left', 'right'] as const).forEach((dir, row) => {
     const walk = row * 6;
     anim(`hero-walk-${dir}`, 'hero', [0, 1, 2, 3, 4, 5].map((i) => walk + i), 11);
+    const carry = 54 + row * 6;
+    anim(`hero-carry-${dir}`, 'hero', [0, 1, 2, 3, 4, 5].map((i) => carry + i), 11);
     const swing = HERO_WINDUP[dir];
     anim(`hero-swing-${dir}`, 'hero', [swing, swing + 1, swing + 2, swing + 2, swing + 3], 18, 0);
   });

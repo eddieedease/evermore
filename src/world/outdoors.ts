@@ -189,6 +189,16 @@ export function addBlocker(solids: Phaser.Physics.Arcade.StaticGroup, x: number,
   b.refreshBody();
 }
 
+const canopies = new WeakMap<Phaser.Scene, Phaser.GameObjects.Image[]>();
+
+/** Trees turn see-through while someone is behind them. */
+export function fadeTrees(scene: Phaser.Scene, actors: Array<{ x: number; y: number }>, dt: number): void {
+  for (const tree of canopies.get(scene) ?? []) {
+    const hides = actors.some((a) => Math.abs(a.x - tree.x) < 24 && a.y < tree.y - 10 && a.y > tree.y - 62);
+    tree.setAlpha(Phaser.Math.Linear(tree.alpha, hides ? 0.45 : 1, Math.min(1, dt * 0.012)));
+  }
+}
+
 /**
  * Ground, water, trees and flowers. '.' ground · ',' path · '~' water (solid)
  * · '=' bridge · 'i' ice · 'T' tree · 'b' bush (both solid) · 'f' flowers or ferns.
@@ -205,12 +215,17 @@ export function buildOutdoors(
   const at = (col: number, row: number) => layout[row]?.[col] ?? 'T';
   scene.add.image(0, 0, paintGround(scene, `ground-${key}`, layout, theme)).setOrigin(0).setDepth(-20);
 
-  const plant = (kind: 'tree' | 'bush', col: number, row: number, x: number, bottom: number) =>
-    scene.add
+  const trees: Phaser.GameObjects.Image[] = [];
+  canopies.set(scene, trees);
+  scene.events.once(Phaser.Scenes.Events.SHUTDOWN, () => canopies.delete(scene));
+  const plant = (kind: 'tree' | 'bush', col: number, row: number, x: number, bottom: number) => {
+    const image = scene.add
       .image(x, bottom, `${kind}-${theme}-${hash(col, row, 21) > 0.5 ? 1 : 0}`)
       .setOrigin(0.5, 1)
       .setFlipX(hash(col, row, 22) > 0.5)
       .setDepth(bottom - 3);
+    if (kind === 'tree') trees.push(image);
+  };
 
   for (let row = 0; row < rows; row++) {
     for (let col = 0; col < cols; col++) {

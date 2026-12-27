@@ -21,17 +21,16 @@ function ensureAi(e: EnemyEntity, mode: string) {
 function moveToward(e: EnemyEntity, x: number, y: number, speed: number): void {
   const a = Phaser.Math.Angle.Between(e.sprite.x, e.sprite.y, x, y);
   e.sprite.setVelocity(Math.cos(a) * speed, Math.sin(a) * speed);
-  e.sprite.setFlipX(Math.cos(a) < 0);
 }
 
-function showMarker(e: EnemyEntity, scene: Phaser.Scene): void {
+function showMarker(e: EnemyEntity, spec: EnemySpec, scene: Phaser.Scene): void {
   const ai = e.ai!;
   if (!ai.marker) {
     ai.marker = scene.add.image(e.sprite.x, e.sprite.y - 14, 'fx-alert');
     ai.marker.setDepth(9998);
   }
   ai.marker.setVisible(true);
-  ai.marker.setPosition(e.sprite.x, e.sprite.y - e.sprite.displayHeight / 2 - 6);
+  ai.marker.setPosition(e.sprite.x, e.sprite.y - spec.tall - 6);
 }
 
 function hideMarker(e: EnemyEntity): void {
@@ -56,7 +55,7 @@ export function updateBehavior(e: EnemyEntity, spec: EnemySpec, dt: number, ctx:
       updateSwooper(e, dt, ctx);
       return true;
     case 'slammer':
-      updateSlammer(e, spec, dt, ctx);
+      updateSlammer(e, dt, ctx);
       return true;
     default:
       return false;
@@ -82,11 +81,10 @@ function updateCharger(e: EnemyEntity, spec: EnemySpec, dt: number, ctx: Behavio
       break;
     case 'windup': {
       e.sprite.setVelocity(0, 0);
-      showMarker(e, ctx.scene);
+      showMarker(e, spec, ctx.scene);
       // Flash red while revving up
       const flash = Math.floor(ai.timer / 80) % 2 === 0;
-      if (flash) e.sprite.setTint(0xff5a4a);
-      else if (spec.tint !== undefined) e.sprite.setTint(spec.tint);
+      if (flash) e.sprite.setTint(0xff8a7a);
       else e.sprite.clearTint();
       if (ai.timer <= 0) {
         const a = Phaser.Math.Angle.Between(e.sprite.x, e.sprite.y, target.x, target.y);
@@ -95,15 +93,13 @@ function updateCharger(e: EnemyEntity, spec: EnemySpec, dt: number, ctx: Behavio
         ai.mode = 'dash';
         ai.timer = 460;
         hideMarker(e);
-        if (spec.tint !== undefined) e.sprite.setTint(spec.tint);
-        else e.sprite.clearTint();
+        e.sprite.clearTint();
         retroAudio.swing(true);
       }
       break;
     }
     case 'dash':
       e.sprite.setVelocity(ai.dirX * e.speed * 3.4, ai.dirY * e.speed * 3.4);
-      e.sprite.setFlipX(ai.dirX < 0);
       if (ai.timer <= 0) {
         ai.mode = 'recover';
         ai.timer = 700;
@@ -140,14 +136,9 @@ function updateShooter(e: EnemyEntity, spec: EnemySpec, dt: number, ctx: Behavio
     e.sprite.setVelocity(-Math.sin(angle) * e.speed * 0.6 * side, Math.cos(angle) * e.speed * 0.6 * side);
   }
 
-  // Short tell before firing
-  if (ai.cooldown < 260 && ai.cooldown > 0 && dist <= p.range) {
-    e.sprite.setTint(0xffffff);
-  }
   if (ai.cooldown <= 0 && dist <= p.range) {
     ai.cooldown = p.cooldownMs + Phaser.Math.Between(-250, 250);
-    if (spec.tint !== undefined) e.sprite.setTint(spec.tint);
-    else e.sprite.clearTint();
+    e.attackPoseMs = 320;
     const fan = p.spread;
     for (let i = 0; i < fan; i++) {
       const offset = fan === 1 ? 0 : (i - (fan - 1) / 2) * 0.3;
@@ -195,7 +186,7 @@ function updateSwooper(e: EnemyEntity, dt: number, ctx: BehaviorContext): void {
 }
 
 /** Slow walker; when close it telegraphs a ground slam with an area of effect. */
-function updateSlammer(e: EnemyEntity, spec: EnemySpec, dt: number, ctx: BehaviorContext): void {
+function updateSlammer(e: EnemyEntity, dt: number, ctx: BehaviorContext): void {
   const ai = ensureAi(e, 'walk');
   const { target, scene } = ctx;
   const dist = Phaser.Math.Distance.Between(e.sprite.x, e.sprite.y, target.x, target.y);
@@ -217,7 +208,7 @@ function updateSlammer(e: EnemyEntity, spec: EnemySpec, dt: number, ctx: Behavio
     }
   } else if (ai.mode === 'windup') {
     e.sprite.setVelocity(0, 0);
-    e.sprite.setTint(Math.floor(ai.timer / 100) % 2 === 0 ? 0x9fe8ff : spec.tint ?? 0xffffff);
+    e.sprite.setTint(Math.floor(ai.timer / 100) % 2 === 0 ? 0x9fe8ff : 0xffffff);
     if (ai.timer <= 0) {
       ai.marker?.destroy();
       ai.marker = null;

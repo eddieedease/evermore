@@ -34,7 +34,6 @@ export function generateBossAndWeaponTextures(scene: Phaser.Scene): void {
   generateCavernTiles(scene);
   generatePortalTexture(scene);
   generateWeaponAndChargeFX(scene);
-  generateSpiderlingAndVenom(scene);
   generateGiantSpiderBoss(scene);
 
   // Enforce razor-sharp nearest-neighbor filtering on all boss & cavern textures
@@ -42,11 +41,8 @@ export function generateBossAndWeaponTextures(scene: Phaser.Scene): void {
     'tile-cavern-floor',
     'tile-cavern-wall',
     'prop-portal',
-    'weapon-club',
     'fx-shockwave',
     'fx-telegraph',
-    'fx-venom',
-    'enemy-spiderling',
     'boss-shell',
     'boss-heart',
     'boss-rib-left',
@@ -134,23 +130,6 @@ function generatePortalTexture(scene: Phaser.Scene): void {
 }
 
 function generateWeaponAndChargeFX(scene: Phaser.Scene): void {
-  // Bone Crusher club icon (16x16)
-  const clubTex = scene.textures.createCanvas('weapon-club', 16, 16);
-  if (clubTex) {
-    const ctx = clubTex.getContext();
-    // Diagonal bone club
-    px(ctx, 2, 12, 3, 3, '#3b2414');
-    px(ctx, 3, 11, 2, 2, '#7d502d');
-    px(ctx, 5, 9, 3, 3, '#d9cdb2');
-    px(ctx, 7, 7, 4, 4, '#efe6cf');
-    px(ctx, 9, 4, 5, 5, '#fffaf0');
-    px(ctx, 11, 2, 3, 3, '#efe6cf');
-    px(ctx, 8, 3, 3, 3, '#d9cdb2');
-    // Outline accents
-    px(ctx, 9, 8, 2, 2, '#b8a88a');
-    clubTex.refresh();
-  }
-
   // Circular shockwave ring for Lv2 / Lv3 charged weapon attacks (48x48)
   const waveTex = scene.textures.createCanvas('fx-shockwave', 48, 48);
   if (waveTex) {
@@ -192,52 +171,6 @@ function generateWeaponAndChargeFX(scene: Phaser.Scene): void {
     }
     warnTex.refresh();
   }
-}
-
-function generateSpiderlingAndVenom(scene: Phaser.Scene): void {
-  // Venom acid orb (10x10)
-  const venomTex = scene.textures.createCanvas('fx-venom', 10, 10);
-  if (venomTex) {
-    const ctx = venomTex.getContext();
-    drawPixelEllipse(ctx, 5, 5, 4, 4, '#2a6b24');
-    drawPixelEllipse(ctx, 5, 5, 3, 3, '#72e349');
-    px(ctx, 3, 3, 2, 2, '#e8ffd4');
-    venomTex.refresh();
-  }
-
-  // Scuttling mini spiderling (14x12, 2 frames)
-  const canvas = document.createElement('canvas');
-  canvas.width = 28;
-  canvas.height = 12;
-  const ctx = canvas.getContext('2d');
-  if (!ctx) return;
-
-  for (let f = 0; f < 2; f++) {
-    const ox = f * 14;
-    // Legs
-    const legLift = f === 0 ? 0 : 1;
-    px(ctx, ox + 1, 3 + legLift, 3, 1, '#1a121f');
-    px(ctx, ox + 10, 3 + (1 - legLift), 3, 1, '#1a121f');
-    px(ctx, ox + 0, 6 + (1 - legLift), 4, 1, '#1a121f');
-    px(ctx, ox + 10, 6 + legLift, 4, 1, '#1a121f');
-    px(ctx, ox + 1, 9 + legLift, 3, 1, '#1a121f');
-    px(ctx, ox + 10, 9 + (1 - legLift), 3, 1, '#1a121f');
-    // Body
-    drawPixelEllipse(ctx, ox + 7, 6, 4, 3, '#382247');
-    drawPixelEllipse(ctx, ox + 7, 5, 3, 2, '#5c3873');
-    // Glowing red eyes
-    px(ctx, ox + 5, 7, 1, 1, '#ff3b3b');
-    px(ctx, ox + 8, 7, 1, 1, '#ff3b3b');
-  }
-
-  scene.textures.addSpriteSheet(
-    'enemy-spiderling',
-    canvas as unknown as HTMLImageElement,
-    {
-      frameWidth: 14,
-      frameHeight: 12,
-    },
-  );
 }
 
 /**

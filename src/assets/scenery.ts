@@ -1,13 +1,14 @@
 import Phaser from 'phaser';
 
 /**
- * Trees, houses, props and furniture, drawn by tools/draw_scenery.py. The file
+ * Trees, houses, props and furniture (tools/draw_scenery.py), and enemies with
+ * their projectiles (tools/draw_enemies.py). The file
  * name is the texture key; "<key>.<n>.png" is a horizontal strip of n frames.
  */
-const FILES = import.meta.glob<string>('./scenery/*.png', { eager: true, query: '?url', import: 'default' });
+const FILES = import.meta.glob<string>(['./scenery/*.png', './enemies/*.png'], { eager: true, query: '?url', import: 'default' });
 
 const IMAGES = Object.entries(FILES).map(([path, url]) => {
-  const [key, frames] = path.replace('./scenery/', '').split('.');
+  const [key, frames] = path.slice(path.lastIndexOf('/') + 1).split('.');
   return { key, url, frames: Number(frames) || 1 };
 });
 

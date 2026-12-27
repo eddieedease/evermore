@@ -9,7 +9,7 @@ import colorsys
 import math
 from pathlib import Path
 from PIL import Image
-from pixelkit import Frame, grid
+from pixelkit import Frame, grid, ramp
 
 DIR = Path(__file__).resolve().parent.parent / 'src/assets/sprites'
 S, FLOOR, CX = 48, 31, 24
@@ -188,21 +188,6 @@ BEARD = '''
 ....ccbbbaa....'''
 
 
-def ramp(name, base, colors):
-    """Five tones: shadows drift towards blue, highlights towards yellow."""
-    r, g, b = (int(base[i:i + 2], 16) / 255 for i in (1, 3, 5))
-    keys = []
-    for i, (mul, tint, t) in enumerate([
-        (.42, (.10, .08, .25), .30), (.66, (.20, .15, .35), .16), (.92, (0, 0, 0), 0),
-        (1.14, (1, .95, .75), .06), (1.3, (1, .97, .82), .24),
-    ]):
-        c = [min(1, v * mul) * (1 - t) + k * t for v, k in zip((r, g, b), tint)]
-        key = f'{name}{i}'
-        colors[key] = '#' + ''.join(f'{round(v * 255):02x}' for v in c)
-        keys.append(key)
-    return keys
-
-
 class Look:
     """Colours for one person; self.top etc. are ramps, self.chars maps grid characters."""
 
@@ -359,6 +344,7 @@ SWING_UP = [((31, 17), 0, 0), ((32, 14), -45, 0), ((28, 13), -78, 0), ((30, 14),
 SWING_RIGHT = [((18, 12), -135, -1, 0, 3), ((31, 13), -40, 2, 0, 5), ((32, 20), 25, 3, 1, 6), ((30, 22), 40, 2, 1, 5)]
 walk_right = [hero_side(p) for p in W]
 swing_right = [hero_side(pose=p) for p in SWING_RIGHT]
+carry_right = [hero_side(p, SWING_RIGHT[0]) for p in W]
 HERO_ROWS = [
     [hero_front(False, p) for p in W],                                   # 0 walk down
     [hero_front(True, p) for p in W],                                    # 1 walk up
@@ -369,6 +355,10 @@ HERO_ROWS = [
     [hero_front(True, pose=p) for p in SWING_UP],                        # 6 swing up
     flip(swing_right),                                                   # 7 swing left
     swing_right,                                                         # 8 swing right
+    [hero_front(False, p, SWING_DOWN[0]) for p in W],                    # 9 walk with raised club, down
+    [hero_front(True, p, SWING_UP[0]) for p in W],                       # 10 up
+    flip(carry_right),                                                   # 11 left
+    carry_right,                                                         # 12 right
 ]
 
 # ---------------------------------------------------------------- villagers
@@ -468,6 +458,9 @@ def save(name, rows):
 
 if __name__ == '__main__':
     save('hero.png', HERO_ROWS)
+    icon = HERO.frame()
+    club(icon, HERO, (19, 29), -45, length=9)
+    icon.image((-20, 1)).crop((15, 18, 31, 34)).save(DIR / 'club.png')
     save('villagers.png', [
         [villager(look, hair, **opts), villager(look, hair, breath=1, **opts), villager(look, hair, blink=True, **opts)]
         for look, hair, opts in VILLAGERS.values()

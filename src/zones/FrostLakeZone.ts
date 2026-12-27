@@ -470,6 +470,7 @@ export class FrostLakeZone implements ZoneController {
       e.attackTimer = (e.attackTimer ?? 2000) - dt;
       if (dist < 150 && e.attackTimer <= 0) {
         e.attackTimer = 2300;
+        e.attackPoseMs = 320;
         this.fireIcicle(e, angle);
       }
     }
